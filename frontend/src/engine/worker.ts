@@ -5,7 +5,7 @@
  */
 import { Pipeline } from './pipeline'
 import { clonePixelBuffer, type PixelBuffer } from './pixels'
-import type { WorkerRequest, WorkerResponse } from './protocol'
+import type { Size, WorkerRequest, WorkerResponse } from './protocol'
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null
@@ -36,10 +36,16 @@ async function toPng(pixels: PixelBuffer): Promise<Blob> {
 
 async function handle(req: WorkerRequest): Promise<void> {
   if (req.type === 'load') {
-    const full = readPixels(req.bitmap, req.bitmap.width, req.bitmap.height)
-    const preview = readPixels(req.bitmap, req.previewWidth, req.previewHeight)
-    req.bitmap.close()
-    pipeline = new Pipeline(full, preview)
+    // Drop the old photo first, so two are never held at once.
+    pipeline = null
+    const { bitmap } = req
+    const full = readPixels(bitmap, bitmap.width, bitmap.height)
+    // A preview the size of the photo shares its pixels instead of copying them.
+    const sameAsFull = (s: Size) => s.width === bitmap.width && s.height === bitmap.height
+    const preview = sameAsFull(req.preview) ? full : readPixels(bitmap, req.preview.width, req.preview.height)
+    const draft = req.draft ? readPixels(bitmap, req.draft.width, req.draft.height) : undefined
+    bitmap.close()
+    pipeline = new Pipeline(full, preview, { draft })
     scope.postMessage({ type: 'loaded', id: req.id })
     return
   }

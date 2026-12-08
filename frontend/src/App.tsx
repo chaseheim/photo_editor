@@ -6,14 +6,25 @@ import type { LayerChange } from './components/LayerControls'
 import { LayerList } from './components/LayerList'
 import { PhotoPicker } from './components/PhotoPicker'
 import { PreviewCanvas } from './components/PreviewCanvas'
+import { PreviewSizeDialog } from './components/PreviewSizeDialog'
 import { Sidebar } from './components/Sidebar'
 import { UserSettingsMenu } from './components/UserSettingsMenu'
 import { EFFECTS } from './effects/registry'
 import { EngineClient } from './engine/client'
 import type { PixelBuffer } from './engine/pixels'
 import type { RenderTarget } from './engine/protocol'
+import { canvasFits } from './image/canvasLimit'
 import { decodeImage } from './image/decode'
 import { baseName, downloadBlob } from './image/download'
+import {
+  DEFAULT_PREVIEW_SIZE,
+  getPreviewSize,
+  previewChoices,
+  resolvePreviewSize,
+  shouldAskPreviewSize,
+  type PreviewSizeId,
+  type ResolvedPreviewSize,
+} from './image/previewSizes'
 import { fitWithin, PREVIEW_MAX_SIDE } from './image/sizing'
 import { checkFile } from './image/validateFile'
 import { columnWidth, MIN_COLUMN_PX, MIN_VIEWER_PX } from './layout/split'
@@ -34,6 +45,32 @@ interface Photo {
   name: string
   width: number
   height: number
+  /** The preview size in use. */
+  preview: ResolvedPreviewSize
+  /** The size that was asked for, which may be bigger than `preview` if the browser couldn't draw it. */
+  wanted: PreviewSizeId
+}
+
+/** A decoded photo waiting for the user to pick a preview size. */
+interface SizeQuestion {
+  file: File
+  bitmap: ImageBitmap
+  purpose: 'open' | 'change'
+  initial: PreviewSizeId
+}
+
+/** Wait this long before showing the rendering indicator, so quick renders don't flash it. */
+const BUSY_INDICATOR_DELAY_MS = 150
+
+/** "Preview: Detailed (2048 × 1365). Exports are full size." with a note if the browser forced a smaller size. */
+function previewNote(photo: Photo): string {
+  const { preview, wanted } = photo
+  const size = `Preview: ${getPreviewSize(preview.id).label} (${preview.width} × ${preview.height})`
+  const reduced = preview.reduced
+    ? `, because this browser can't draw this photo at ${getPreviewSize(wanted).label} size`
+    : ''
+  const tail = preview.id === 'full' ? 'The preview matches the export exactly.' : 'Exports are full size.'
+  return `${size}${reduced}. ${tail}`
 }
 
 function App() {
@@ -48,12 +85,24 @@ function App() {
   const [layout, setLayout] = useSidebarLayout()
   const [userSettings, setUserSettings, colorMode] = useUserSettings()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [sizeQuestion, setSizeQuestion] = useState<SizeQuestion | null>(null)
+  const [showRendering, setShowRendering] = useState(false)
+  /** The open photo's file, kept so it can be reopened at another preview size. */
+  const fileRef = useRef<File | null>(null)
   const windowPx = useWindowWidth()
 
   useEffect(() => {
-    const engine = new EngineClient(setPreview, setError)
+    // Show the rendering indicator only for renders that take a moment, so quick ones don't flash it.
+    let busyTimer: ReturnType<typeof setTimeout> | undefined
+    const onPreviewBusy = (busy: boolean) => {
+      clearTimeout(busyTimer)
+      if (busy) busyTimer = setTimeout(() => setShowRendering(true), BUSY_INDICATOR_DELAY_MS)
+      else setShowRendering(false)
+    }
+    const engine = new EngineClient({ onPreview: setPreview, onError: setError, onPreviewBusy })
     engineRef.current = engine
     return () => {
+      clearTimeout(busyTimer)
       engine.dispose()
       engineRef.current = null
     }
@@ -64,28 +113,91 @@ function App() {
     if (photo) engineRef.current?.requestPreview(project.layers)
   }, [photo, project])
 
-  const openFile = useCallback(async (file: File) => {
+  /** Load a decoded photo into the engine at the wanted preview size (or the nearest that works). */
+  const loadPhoto = useCallback(async (file: File, bitmap: ImageBitmap, wanted: PreviewSizeId) => {
     const engine = engineRef.current
-    if (!engine) return
-    setError(null)
-    const check = checkFile(file)
-    if (!check.ok) {
-      setError(check.message)
+    if (!engine) {
+      bitmap.close()
       return
     }
+    const { width, height } = bitmap
+    const preview = resolvePreviewSize(width, height, wanted, canvasFits)
+    // Previews bigger than Standard show a quick Standard-size draft while sliders move.
+    const draft =
+      Math.max(preview.width, preview.height) > PREVIEW_MAX_SIDE ? fitWithin(width, height, PREVIEW_MAX_SIDE) : null
     setBusy('Opening photo…')
     try {
-      const bitmap = await decodeImage(file)
-      const { width, height } = bitmap
-      const previewSize = fitWithin(width, height, PREVIEW_MAX_SIDE)
-      await engine.load(bitmap, previewSize.width, previewSize.height)
-      setPhoto({ name: file.name, width, height })
+      await engine.load(bitmap, preview, draft)
+      fileRef.current = file
+      setPhoto({ name: file.name, width, height, preview, wanted })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That photo could not be opened.')
     } finally {
       setBusy(null)
     }
   }, [])
+
+  const preferredSize = userSettings.previewSize
+
+  const openFile = useCallback(
+    async (file: File) => {
+      setError(null)
+      const check = checkFile(file)
+      if (!check.ok) {
+        setError(check.message)
+        return
+      }
+      setBusy('Opening photo…')
+      let bitmap: ImageBitmap
+      try {
+        bitmap = await decodeImage(file)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'That photo could not be opened.')
+        setBusy(null)
+        return
+      }
+      setBusy(null)
+      if (preferredSize === 'ask' && shouldAskPreviewSize(bitmap.width, bitmap.height)) {
+        setSizeQuestion({ file, bitmap, purpose: 'open', initial: DEFAULT_PREVIEW_SIZE })
+      } else {
+        await loadPhoto(file, bitmap, preferredSize === 'ask' ? DEFAULT_PREVIEW_SIZE : preferredSize)
+      }
+    },
+    [loadPhoto, preferredSize],
+  )
+
+  /** Reopen the current photo's file and ask for a new preview size. Layers are kept. */
+  const changePreviewSize = useCallback(async () => {
+    const file = fileRef.current
+    if (!file || !photo) return
+    setError(null)
+    setBusy('Opening photo…')
+    try {
+      const bitmap = await decodeImage(file)
+      setSizeQuestion({ file, bitmap, purpose: 'change', initial: photo.preview.id })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That photo could not be opened again.')
+    } finally {
+      setBusy(null)
+    }
+  }, [photo])
+
+  const answerSizeQuestion = (id: PreviewSizeId, remember: boolean) => {
+    if (!sizeQuestion) return
+    setSizeQuestion(null)
+    if (remember) setUserSettings((s) => ({ ...s, previewSize: id }))
+    void loadPhoto(sizeQuestion.file, sizeQuestion.bitmap, id)
+  }
+
+  const cancelSizeQuestion = () => {
+    sizeQuestion?.bitmap.close()
+    setSizeQuestion(null)
+  }
+
+  const sizeChoices = sizeQuestion
+    ? previewChoices(sizeQuestion.bitmap.width, sizeQuestion.bitmap.height, canvasFits)
+    : []
+  const photoChoiceCount = photo ? previewChoices(photo.width, photo.height, () => true).length : 0
 
   const exportPng = useCallback(
     async (target: RenderTarget, filename: string) => {
@@ -205,10 +317,26 @@ function App() {
           ) : (
             <p className="empty">Choose a photo to start.</p>
           )}
+          {photo && showRendering && (
+            <p className="render-status" role="status">
+              <Icon name="loader" />
+              Rendering preview…
+            </p>
+          )}
         </div>
         {photo && (
           <p className="photo-info">
-            {photo.name}, {photo.width} × {photo.height}. Preview is scaled down; exports are full size.
+            {photo.name}, {photo.width} × {photo.height}. {previewNote(photo)}{' '}
+            {photoChoiceCount > 1 && (
+              <button
+                type="button"
+                className="link-button"
+                disabled={busy !== null}
+                onClick={() => void changePreviewSize()}
+              >
+                Change
+              </button>
+            )}
           </p>
         )}
       </main>
@@ -220,6 +348,18 @@ function App() {
         onAdd={addEffect}
         onClose={() => setMenuOpen(false)}
       />
+
+      {sizeQuestion && (
+        <PreviewSizeDialog
+          open
+          purpose={sizeQuestion.purpose}
+          photo={{ name: sizeQuestion.file.name, width: sizeQuestion.bitmap.width, height: sizeQuestion.bitmap.height }}
+          choices={sizeChoices}
+          initial={sizeQuestion.initial}
+          onConfirm={answerSizeQuestion}
+          onCancel={cancelSizeQuestion}
+        />
+      )}
 
       <UserSettingsMenu
         open={settingsOpen}

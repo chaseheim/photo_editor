@@ -1,15 +1,21 @@
+import { isPreviewSizeId, PREVIEW_SIZES, type PreviewSizeId } from '../image/previewSizes'
+
 /**
- * User interface preferences: theme and accent color. Pure logic only, so it
+ * User interface preferences: theme, accent color and preview size. Pure logic only, so it
  * can be tested without a browser. The page applies the result in theme.ts.
  */
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 export type ColorMode = 'light' | 'dark'
 
+/** Ask when each photo opens, or always use one preview size. */
+export type PreviewSizeSetting = 'ask' | PreviewSizeId
+
 export interface UserSettings {
   readonly theme: ThemeChoice
   /** One accent per mode, so a light accent never lands on a light page. */
   readonly accent: Readonly<Record<ColorMode, string>>
+  readonly previewSize: PreviewSizeSetting
 }
 
 /**
@@ -26,7 +32,20 @@ export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
 
 export const DEFAULT_ACCENT: Readonly<Record<ColorMode, string>> = { light: '#000000', dark: '#ffffff' }
 
-export const DEFAULT_USER_SETTINGS: UserSettings = { theme: 'system', accent: DEFAULT_ACCENT }
+export const DEFAULT_USER_SETTINGS: UserSettings = { theme: 'system', accent: DEFAULT_ACCENT, previewSize: 'ask' }
+
+export const PREVIEW_SIZE_SETTING_CHOICES: readonly { value: PreviewSizeSetting; label: string; hint: string }[] = [
+  { value: 'ask', label: 'Ask', hint: 'Ask how to preview each photo when it opens.' },
+  ...PREVIEW_SIZES.map((o) => ({
+    value: o.id,
+    label: o.id === 'full' ? 'Full' : o.label,
+    hint: `${o.maxSide === null ? 'The photo at its own size' : `Longest side ${o.maxSide} px`}. ${o.description}`,
+  })),
+]
+
+function isPreviewSizeSetting(value: unknown): value is PreviewSizeSetting {
+  return value === 'ask' || isPreviewSizeId(value)
+}
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
@@ -54,6 +73,7 @@ export function parseUserSettings(saved: string | null): UserSettings {
       light: cleanColor(accent.light, DEFAULT_ACCENT.light),
       dark: cleanColor(accent.dark, DEFAULT_ACCENT.dark),
     },
+    previewSize: isPreviewSizeSetting(source.previewSize) ? source.previewSize : DEFAULT_USER_SETTINGS.previewSize,
   }
 }
 
