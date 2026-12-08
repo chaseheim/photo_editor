@@ -7,6 +7,10 @@ const stack = (...ids: string[]): ProjectState => ({ layers: ids.map((id) => ({ 
 const ids = (p: ProjectState) => p.layers.map((l) => l.effectId)
 
 describe('project state', () => {
+  it('gives new layers no areas, so they cover the whole photo', () => {
+    expect(defaultLayer('invert').mask).toEqual({ areas: [], softness: 0 })
+  })
+
   it('starts with no layers', () => {
     expect(initialProject().layers).toEqual([])
   })
@@ -33,7 +37,11 @@ describe('project state', () => {
   })
 
   it('round-trips through JSON', () => {
-    const p = updateLayer(addLayer(initialProject(), 'invert'), 'invert', { enabled: false, opacity: 0.4, blendMode: 'screen' })
+    const mask = {
+      areas: [{ id: 'a', mode: 'exclude' as const, shape: { kind: 'ellipse' as const, cx: 0.5, cy: 0.5, rx: 0.1, ry: 0.2 } }],
+      softness: 8,
+    }
+    const p = updateLayer(addLayer(initialProject(), 'invert'), 'invert', { enabled: false, opacity: 0.4, blendMode: 'screen', mask })
     expect(sanitizeProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
 
@@ -41,7 +49,7 @@ describe('project state', () => {
     const repaired = sanitizeProject({
       layers: [
         { effectId: 'unknown' },
-        { effectId: 'invert', enabled: 'yes', opacity: 7, blendMode: 'weird', settings: { amount: 1000 } },
+        { effectId: 'invert', enabled: 'yes', opacity: 7, blendMode: 'weird', settings: { amount: 1000 }, mask: { areas: 'many' } },
         { effectId: 'invert', opacity: 0.1 },
         null,
       ],

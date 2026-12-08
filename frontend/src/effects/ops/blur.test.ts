@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPixelBuffer, type PixelBuffer } from '../../engine/pixels'
-import { boxSizesForGauss, gaussianBlur } from './blur'
+import { boxSizesForGauss, gaussianBlur, gaussianBlurPlane } from './blur'
 
 function filled(width: number, height: number, rgba: [number, number, number, number]): PixelBuffer {
   const p = createPixelBuffer(width, height)
@@ -61,5 +61,22 @@ describe('gaussianBlur', () => {
     expect(a).toBeGreaterThan(0)
     expect(a).toBeLessThan(255)
     expect([r, g, b]).toEqual([255, 0, 0])
+  })
+})
+
+describe('gaussianBlurPlane', () => {
+  it('leaves flat data flat and returns small-sigma input as is', () => {
+    const flat = new Float32Array(20).fill(0.7)
+    expect(gaussianBlurPlane(flat, 5, 4, 0.2)).toBe(flat)
+    for (const v of gaussianBlurPlane(flat, 5, 4, 3)) expect(v).toBeCloseTo(0.7)
+  })
+
+  it('spreads a step into a smooth ramp and keeps the total', () => {
+    const step = new Float32Array(40).map((_, i) => (i < 20 ? 1 : 0))
+    const out = gaussianBlurPlane(step, 40, 1, 4)
+    expect(out[19]).toBeLessThan(1)
+    expect(out[20]).toBeGreaterThan(0)
+    for (let i = 1; i < 40; i++) expect(out[i]).toBeLessThanOrEqual(out[i - 1] + 1e-6)
+    expect(step[20]).toBe(0)
   })
 })

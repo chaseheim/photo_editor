@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { AreaMask } from '../areas/geometry'
 import { invertEffect } from '../effects/invert'
 import { RenderStopped, runStoppable } from '../effects/ops/stop'
 import type { EffectDefinition } from '../effects/types'
@@ -119,5 +120,43 @@ describe('Pipeline', () => {
     // The finished layer stays cached; the rest render next time.
     pipeline.renderComposite(layers, 'preview')
     expect(pipeline.renderCount).toBe(3)
+  })
+
+  describe('areas', () => {
+    const leftHalf: AreaMask = {
+      areas: [{ id: 'a', mode: 'include', shape: { kind: 'box', x: 0, y: 0, width: 0.5, height: 1 } }],
+      softness: 0,
+    }
+
+    it('shows a layer only inside its areas', () => {
+      const pipeline = new Pipeline(photo(4, 1), photo(2, 1))
+      const layer = { ...defaultLayer('invert'), mask: leftHalf }
+      const out = pipeline.renderComposite([layer], 'full')
+      expect([...out.data]).toEqual([245, 235, 225, 255, 245, 235, 225, 255, 10, 20, 30, 255, 10, 20, 30, 255])
+      // The same areas land in the same place at preview size.
+      expect([...pipeline.renderComposite([layer], 'preview').data]).toEqual([245, 235, 225, 255, 10, 20, 30, 255])
+    })
+
+    it('changes areas without rendering the effect again', () => {
+      const pipeline = new Pipeline(photo(4, 1), photo(2, 1))
+      const layer = defaultLayer('invert')
+      pipeline.renderComposite([layer], 'preview')
+      pipeline.renderComposite([{ ...layer, mask: leftHalf }], 'preview')
+      pipeline.renderComposite([{ ...layer, mask: { ...leftHalf, softness: 2 } }], 'preview')
+      expect(pipeline.renderCount).toBe(1)
+      expect(pipeline.maskRenderCount).toBe(2)
+      // Back to earlier areas: the mask comes from the cache.
+      pipeline.renderComposite([{ ...layer, mask: leftHalf }], 'preview')
+      expect(pipeline.maskRenderCount).toBe(2)
+    })
+
+    it('cuts a single-layer export to its areas, leaving the cache intact', () => {
+      const pipeline = new Pipeline(photo(2, 1), photo(2, 1))
+      const layer = { ...defaultLayer('invert'), mask: leftHalf }
+      const out = pipeline.renderLayerForExport(layer, 'full')
+      expect([out.data[3], out.data[7]]).toEqual([255, 0])
+      expect(pipeline.renderLayer(layer, 'full').data[7]).toBe(255)
+      expect(pipeline.renderLayerForExport(defaultLayer('invert'), 'full')).not.toBe(pipeline.renderLayer(layer, 'full'))
+    })
   })
 })

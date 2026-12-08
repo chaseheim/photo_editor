@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLEND_MODES, blendChannel, blendInto, composite, isBlendMode } from './blend'
+import { BLEND_MODES, blendChannel, blendInto, composite, isBlendMode, maskLayer } from './blend'
 import { createPixelBuffer } from './pixels'
 
 function solid(r: number, g: number, b: number, a: number) {
@@ -69,5 +69,29 @@ describe('isBlendMode', () => {
     expect(isBlendMode('screen')).toBe(true)
     expect(isBlendMode('dissolve')).toBe(false)
     expect(isBlendMode(3)).toBe(false)
+  })
+})
+
+describe('masks', () => {
+  it('limits where a layer shows', () => {
+    const base = solid(0, 0, 0, 255)
+    blendInto(base, solid(200, 200, 200, 255), 'normal', 1, new Float32Array([1, 0.5]))
+    expect([...base.data]).toEqual([200, 200, 200, 255, 100, 100, 100, 255])
+  })
+
+  it('passes a mask through composite', () => {
+    const out = composite(solid(0, 0, 0, 255), [{ layer: solid(100, 0, 0, 255), mode: 'normal', opacity: 1, mask: new Float32Array([0, 1]) }])
+    expect([...out.data]).toEqual([0, 0, 0, 255, 100, 0, 0, 255])
+  })
+
+  it('rejects a mask of the wrong size', () => {
+    expect(() => blendInto(solid(0, 0, 0, 255), solid(0, 0, 0, 255), 'normal', 1, new Float32Array(3))).toThrow(RangeError)
+  })
+
+  it('cuts a layer to its mask for export without touching the original', () => {
+    const layer = solid(10, 20, 30, 200)
+    const cut = maskLayer(layer, new Float32Array([1, 0.5]))
+    expect([...cut.data]).toEqual([10, 20, 30, 200, 10, 20, 30, 100])
+    expect(layer.data[7]).toBe(200)
   })
 })
