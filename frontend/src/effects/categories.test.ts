@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryKey, groupByCategory, matchesSearch } from './categories'
+import { categoryKey, categoryTitle, groupByCategory, matchesSearch } from './categories'
 import { invertEffect } from './invert'
 import type { EffectDefinition } from './types'
 
@@ -31,12 +31,24 @@ describe('groupByCategory', () => {
     expect(groups[0].key).toBe('color')
   })
 
+  it('title-cases headers for categories written in lowercase', () => {
+    const groups = groupByCategory([fx('a', 'A', 'stylistic'), fx('b', 'B', 'light')])
+    expect(groups.map((g) => g.name)).toEqual(['Light', 'Stylistic'])
+  })
+
   it('makes keys safe for element ids', () => {
     expect(categoryKey(' Edge  Detection ')).toBe('edge-detection')
   })
 
   it('returns nothing for no effects', () => {
     expect(groupByCategory([])).toEqual([])
+  })
+})
+
+describe('categoryTitle', () => {
+  it('capitalises each word and keeps the rest as written', () => {
+    expect(categoryTitle('  edge   detection ')).toBe('Edge Detection')
+    expect(categoryTitle('RGB fx')).toBe('RGB Fx')
   })
 })
 

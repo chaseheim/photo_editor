@@ -4,7 +4,7 @@ import type { EffectDefinition } from './types'
 export interface EffectCategory {
   /** Normalised category, for React keys and element ids. */
   readonly key: string
-  /** Header text, as the first effect in this category spells it. */
+  /** Header text: the first effect's spelling of the category, title-cased. */
   readonly name: string
   /** Sorted by name. */
   readonly effects: readonly EffectDefinition[]
@@ -13,6 +13,19 @@ export interface EffectCategory {
 /** Category names match ignoring case and surrounding spaces. */
 export function categoryKey(category: string): string {
   return category.trim().toLowerCase().replace(/\s+/g, '-')
+}
+
+/**
+ * Header text for a category: each word starts with a capital letter, the
+ * rest is kept as written, so "stylistic" shows as "Stylistic" and "RGB fx"
+ * as "RGB Fx".
+ */
+export function categoryTitle(category: string): string {
+  return category
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
 }
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -28,7 +41,7 @@ export function groupByCategory(effects: readonly EffectDefinition[]): EffectCat
     const key = categoryKey(effect.category)
     const group = groups.get(key)
     if (group) group.effects.push(effect)
-    else groups.set(key, { name: effect.category.trim(), effects: [effect] })
+    else groups.set(key, { name: categoryTitle(effect.category), effects: [effect] })
   }
   return [...groups.entries()]
     .map(([key, g]) => ({ key, name: g.name, effects: [...g.effects].sort(byName) }))
