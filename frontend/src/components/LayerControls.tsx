@@ -1,8 +1,12 @@
-import { BLEND_MODE_LABELS, BLEND_MODES, isBlendMode } from '../engine/blend'
+import { BLEND_MODE_LABELS, BLEND_MODES, type BlendMode } from '../engine/blend'
 import { defaultSettings, isSettingVisible, sanitizeValue } from '../effects/settings'
 import type { EffectDefinition } from '../effects/types'
 import type { LayerState } from '../state/project'
+import { ControlSection, Slider } from './ControlSection'
+import { RadioGroup } from './RadioGroup'
 import { SettingControl } from './SettingControl'
+
+const BLEND_OPTIONS = BLEND_MODES.map((m) => ({ value: m, label: BLEND_MODE_LABELS[m] }))
 
 export type LayerChange = Partial<Omit<LayerState, 'effectId'>>
 
@@ -17,39 +21,29 @@ interface Props {
 /** Blend controls and auto-built settings for one layer. No per-effect UI code. */
 export function LayerControls({ effect, layer, onChange, onExportLayer, exportDisabled }: Props) {
   const idPrefix = `layer-${effect.id}`
+  const opacityPct = Math.round(layer.opacity * 100)
   return (
     <div className="layer-controls">
       <p className="effect-description">{effect.description}</p>
-      <div className="setting">
-        <label htmlFor={`${idPrefix}-opacity`}>
-          Opacity<output>{Math.round(layer.opacity * 100)}%</output>
-        </label>
-        <input
+      <ControlSection icon="blend" label="Opacity" htmlFor={`${idPrefix}-opacity`} aside={<output>{opacityPct}%</output>}>
+        <Slider
           id={`${idPrefix}-opacity`}
-          type="range"
           min={0}
           max={100}
           step={1}
-          value={Math.round(layer.opacity * 100)}
-          onChange={(e) => onChange({ opacity: Number(e.target.value) / 100 })}
+          value={opacityPct}
+          onChange={(pct) => onChange({ opacity: pct / 100 })}
         />
-      </div>
-      <div className="setting">
-        <label htmlFor={`${idPrefix}-blend`}>Blend mode</label>
-        <select
-          id={`${idPrefix}-blend`}
+      </ControlSection>
+      <ControlSection icon="layers" label="Blend mode" labelId={`${idPrefix}-blend-label`}>
+        <RadioGroup<BlendMode>
+          name={`${idPrefix}-blend`}
+          labelledBy={`${idPrefix}-blend-label`}
+          options={BLEND_OPTIONS}
           value={layer.blendMode}
-          onChange={(e) => {
-            if (isBlendMode(e.target.value)) onChange({ blendMode: e.target.value })
-          }}
-        >
-          {BLEND_MODES.map((m) => (
-            <option key={m} value={m}>
-              {BLEND_MODE_LABELS[m]}
-            </option>
-          ))}
-        </select>
-      </div>
+          onChange={(blendMode) => onChange({ blendMode })}
+        />
+      </ControlSection>
 
       {effect.settings
         .filter((def) => isSettingVisible(def, layer.settings))

@@ -41,19 +41,20 @@ export const contrastEffect: EffectDefinition = {
   description: 'Pushes tones away from (or toward) a midpoint brightness.',
   category: 'light',
   settings: [
-    { kind: 'range', key: 'amount', label: 'Amount', min: -100, max: 100, step: 1, default: 25 },
-    { kind: 'range', key: 'midpoint', label: 'Midpoint', min: 0, max: 100, step: 1, default: 50, unit: '%' },
+    { kind: 'range', key: 'amount', label: 'Amount', icon: 'contrast', min: -100, max: 100, step: 1, default: 25 },
+    { kind: 'range', key: 'midpoint', label: 'Midpoint', icon: 'crosshair', min: 0, max: 100, step: 1, default: 50, unit: '%' },
     {
       kind: 'select',
       key: 'curve',
       label: 'Curve',
+      icon: 'spline',
       options: [
-        { value: 'smooth', label: 'Smooth S-curve' },
+        { value: 'smooth', label: 'Smooth', hint: 'Smooth S-curve that protects highlights and shadows' },
         { value: 'linear', label: 'Linear' },
       ],
       default: 'smooth',
     },
-    { kind: 'toggle', key: 'brightnessOnly', label: 'Adjust brightness only', default: true },
+    { kind: 'toggle', key: 'brightnessOnly', label: 'Brightness only', icon: 'sun', default: true },
   ],
   render(input, settings) {
     const curve: ContrastCurve = settings.curve === 'linear' ? 'linear' : 'smooth'

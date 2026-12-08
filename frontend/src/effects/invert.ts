@@ -11,8 +11,8 @@ export const invertEffect: EffectDefinition = {
   description: 'Inverts the colors of the photo. A placeholder to test the effect framework.',
   category: 'color',
   settings: [
-    { kind: 'range', key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, default: 100, unit: '%' },
-    { kind: 'toggle', key: 'keepLuminance', label: 'Invert brightness only', default: false },
+    { kind: 'range', key: 'amount', label: 'Amount', icon: 'percent', min: 0, max: 100, step: 1, default: 100, unit: '%' },
+    { kind: 'toggle', key: 'keepLuminance', label: 'Brightness only', icon: 'sun-moon', default: false },
   ],
   render(input, settings) {
     const amount = Number(settings.amount) / 100

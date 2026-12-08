@@ -19,6 +19,9 @@
   --error: #c62828;
   --accent: #000000;
   --on-accent: #ffffff;
+  --handle: #ffffff;
+  --handle-border: #c4c4c4;
+  --handle-grip: #8a8a8a;
   color: var(--fg);
   background: var(--bg);
 }
@@ -35,6 +38,14 @@
   --error: #f2554d;
   --accent: #ffffff;
   --on-accent: #000000;
+  --handle: #3a3a3a;
+  --handle-border: #555555;
+  --handle-grip: #b0b0b0;
+}
+
+/* The slider gradient fades from the bar color into the accent. */
+:root {
+  --slider-fill-start: color-mix(in srgb, var(--accent) 25%, var(--pressed));
 }
 
 body {
@@ -376,10 +387,6 @@ button.primary,
   background: var(--bg);
 }
 
-.layer.is-open {
-  border-color: var(--accent);
-}
-
 .layer-row {
   display: flex;
   align-items: center;
@@ -417,29 +424,147 @@ button.primary,
 .layer-controls {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .effect-description {
   margin: 0;
 }
 
-.setting {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+/* ---------- Effect control sections ---------- */
+
+.control-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
   font-size: 0.9rem;
 }
 
-.setting label {
+.control-header {
   display: flex;
-  justify-content: space-between;
-}
-
-.setting-inline {
-  flex-direction: row;
   align-items: center;
   gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.control-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.control-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.control-body {
+  padding: 0.6rem 0.7rem 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+.enable-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.enable-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.color-value {
+  font-size: 0.8rem;
+}
+
+.color-swatch {
+  width: 2rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+/*
+ * Slider drawn as a bar. The fill is a gradient of the accent that ends at
+ * the middle of the handle. The handle is as tall as the bar and has the
+ * same corner radius, so at either end it fits the bar's shape exactly.
+ * --fill (0 to 1) is set by the Slider component.
+ */
+.slider {
+  --bar-height: 1.75rem;
+  --handle-width: 2.25rem;
+  --radius: 6px;
+  --fill-end: calc(var(--handle-width) / 2 + (100% - var(--handle-width)) * var(--fill, 0));
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: var(--bar-height);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(to right, var(--slider-fill-start), var(--accent)) 0 0 / var(--fill-end) 100% no-repeat,
+    var(--pressed);
+  cursor: grab;
+}
+
+.slider:active {
+  cursor: grabbing;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+
+.slider::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+
+/* Two grip lines on the handle hint that it can be dragged sideways. */
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--handle-width);
+  height: calc(var(--bar-height) - 2px);
+  border: 1px solid var(--handle-border);
+  border-radius: calc(var(--radius) - 1px);
+  background:
+    linear-gradient(var(--handle-grip), var(--handle-grip)) calc(50% - 3px) 50% / 2px 40% no-repeat,
+    linear-gradient(var(--handle-grip), var(--handle-grip)) calc(50% + 3px) 50% / 2px 40% no-repeat,
+    var(--handle);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--handle-width);
+  height: calc(var(--bar-height) - 2px);
+  border: 1px solid var(--handle-border);
+  border-radius: calc(var(--radius) - 1px);
+  background:
+    linear-gradient(var(--handle-grip), var(--handle-grip)) calc(50% - 3px) 50% / 2px 40% no-repeat,
+    linear-gradient(var(--handle-grip), var(--handle-grip)) calc(50% + 3px) 50% / 2px 40% no-repeat,
+    var(--handle);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
 }
 
 .layer-actions {
@@ -595,7 +720,7 @@ button.primary,
 
 .radio-group {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
   gap: 0.4rem;
 }
 

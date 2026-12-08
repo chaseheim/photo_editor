@@ -1,3 +1,4 @@
+import { isSettingIcon } from './icons'
 import type { EffectDefinition, SettingDef, SettingValue, SettingsValues } from './types'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
@@ -66,6 +67,7 @@ export function validateEffectDefinition(effect: EffectDefinition): string[] {
   for (const def of effect.settings) {
     if (seen.has(def.key)) problems.push(`duplicate setting key "${def.key}"`)
     seen.add(def.key)
+    if (!isSettingIcon(def.icon)) problems.push(`${def.key}: unknown icon "${String(def.icon)}"`)
     if (def.kind === 'range') {
       if (!(def.min < def.max)) problems.push(`${def.key}: min must be below max`)
       if (!(def.step > 0)) problems.push(`${def.key}: step must be positive`)
