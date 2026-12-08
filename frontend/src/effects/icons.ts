@@ -4,9 +4,11 @@
  * The UI maps each name to a Lucide icon in components/settingIcons.ts.
  */
 export const SETTING_ICONS = [
+  'a-large-small',
   'arrow-down-to-line',
   'arrow-left-right',
   'arrow-up-to-line',
+  'binary',
   'blend',
   'circle-dot',
   'contrast',
@@ -16,6 +18,8 @@ export const SETTING_ICONS = [
   'image',
   'layers',
   'move',
+  'move-horizontal',
+  'paint-bucket',
   'palette',
   'pen-line',
   'percent',
@@ -29,6 +33,8 @@ export const SETTING_ICONS = [
   'sun',
   'sun-dim',
   'sun-moon',
+  'type',
+  'unfold-vertical',
   'waves',
   'zap',
 ] as const
