@@ -1,3 +1,5 @@
+import { checkStop } from './stop'
+
 /**
  * Anti-aliasing for hard-edged masks: lines or shapes stored as one coverage
  * value per pixel, 0 (empty) to 1 (fully covered), such as Canny edges. Hard
@@ -57,6 +59,7 @@ function linePeak(sigma: number): number {
 function blurInto(src: Float32Array, tmp: Float32Array, dst: Float32Array, width: number, height: number, k: Float32Array) {
   const r = (k.length - 1) / 2
   for (let y = 0; y < height; y++) {
+    checkStop()
     const row = y * width
     for (let x = 0; x < width; x++) tmp[row + x] = 0
     // Masks are mostly empty, so spread each lit pixel instead of gathering
@@ -82,6 +85,7 @@ function blurInto(src: Float32Array, tmp: Float32Array, dst: Float32Array, width
     }
   }
   for (let y = 0; y < height; y++) {
+    checkStop()
     const row = y * width
     for (let x = 0; x < width; x++) dst[row + x] = 0
     for (let i = -r; i <= r; i++) {
@@ -119,6 +123,7 @@ export function antialiasMask(mask: Float32Array, width: number, height: number,
 
   // Largest value in each pixel's row of three, into tmp.
   for (let y = 0; y < height; y++) {
+    checkStop()
     const row = y * width
     for (let x = 0; x < width; x++) {
       const p = row + x
@@ -132,6 +137,7 @@ export function antialiasMask(mask: Float32Array, width: number, height: number,
   // lifted into a glow: anything under half a thin line's peak stays dim.
   const floor = 0.5 * linePeak(sigma)
   for (let y = 0; y < height; y++) {
+    checkStop()
     const row = y * width
     const up = y > 0 ? row - width : row
     const down = y < height - 1 ? row + width : row

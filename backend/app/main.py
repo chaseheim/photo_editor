@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,6 +19,24 @@ DEFAULT_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", DEFAULT_DIST))
 
 app = FastAPI(title="Photo Editor", version=__version__)
+
+# Cross-origin isolation lets the page share memory with its image worker
+# (SharedArrayBuffer), which is how a slow render is told to stop partway.
+# Vite's dev server sends the same headers (frontend/vite.config.ts).
+ISOLATION_HEADERS = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+}
+
+
+@app.middleware("http")
+async def add_isolation_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    for name, value in ISOLATION_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
 
 
 @app.get("/healthz", tags=["system"])

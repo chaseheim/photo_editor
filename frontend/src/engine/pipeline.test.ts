@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { invertEffect } from '../effects/invert'
+import { RenderStopped, runStoppable } from '../effects/ops/stop'
 import type { EffectDefinition } from '../effects/types'
 import { defaultLayer } from '../state/project'
 import { Pipeline } from './pipeline'
@@ -107,5 +108,16 @@ describe('Pipeline', () => {
     // Removing a layer lets the cache drop back under its limit.
     pipeline.renderComposite(layers.slice(1), 'preview')
     expect(pipeline.cachedBytes).toBeLessThanOrEqual(256)
+  })
+
+  it('stops between layers when asked, without caching anything unfinished', () => {
+    const pipeline = new Pipeline(photo(4, 4), photo(2, 2), { lookup: (id) => ({ ...invertEffect, id }) })
+    const layers = ['a', 'b', 'c'].map((id) => ({ ...defaultLayer('invert'), effectId: id, opacity: 0.5 }))
+    const stopAfterOne = () => pipeline.renderCount >= 1
+    expect(() => runStoppable(stopAfterOne, () => pipeline.renderComposite(layers, 'preview'))).toThrow(RenderStopped)
+    expect(pipeline.renderCount).toBe(1)
+    // The finished layer stays cached; the rest render next time.
+    pipeline.renderComposite(layers, 'preview')
+    expect(pipeline.renderCount).toBe(3)
   })
 })

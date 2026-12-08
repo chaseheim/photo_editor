@@ -3,6 +3,7 @@ import { gaussianBlur } from './ops/blur'
 import { hexToRgb } from './ops/color'
 import { type DotShape, hashNoise, radiusFor, radiusLut, spot } from './ops/halftone'
 import type { EffectDefinition } from './types'
+import { checkStop } from './ops/stop'
 
 /** One printing plate: which ink it prints, its screen angle and its shift. */
 interface Plate {
@@ -169,6 +170,7 @@ export const vintageHalftoneEffect: EffectDefinition = {
     const dst = out.data
     const cov = new Float32Array(plates.length)
     for (let y = 0; y < height; y++) {
+      checkStop()
       for (let x = 0; x < width; x++) {
         // Pixel centre in full-resolution coordinates.
         const fx = (x + 0.5) / scale

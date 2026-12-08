@@ -1,4 +1,5 @@
 import type { LayerState } from '../state/project'
+import { isRenderStopped } from '../effects/ops/stop'
 import type { PixelBuffer } from './pixels'
 
 /** How long the layers must stay unchanged before the chosen-size preview renders. */
@@ -14,6 +15,12 @@ interface Job {
 export interface PreviewSchedulerHooks {
   /** Render the photo with these layers. */
   render: (layers: readonly LayerState[], quality: PreviewQuality) => Promise<PixelBuffer>
+  /**
+   * Stop the render in progress partway, so a newer one can start sooner.
+   * Its promise then rejects with RenderStopped. Returns false where
+   * stopping isn't supported; the render then runs to the end as before.
+   */
+  stopCurrent?: () => boolean
   /** Show a finished preview. */
   draw: (pixels: PixelBuffer) => void
   onError: (message: string) => void
@@ -36,6 +43,8 @@ export class PreviewScheduler {
   private readonly hooks: PreviewSchedulerHooks
   private drafts = false
   private running = false
+  private runningQuality: PreviewQuality | null = null
+  private stopRequested = false
   private queued: Job | null = null
   private latest: readonly LayerState[] | null = null
   private settleTimer: ReturnType<typeof setTimeout> | null = null
@@ -49,12 +58,15 @@ export class PreviewScheduler {
 
   /** Forget pending work, for example when a new photo loads. */
   reset(useDrafts: boolean): void {
+    // The old photo's render is pointless now.
+    if (this.running) this.hooks.stopCurrent?.()
     this.drafts = useDrafts
     this.generation++
     this.queued = null
     this.latest = null
     this.clearTimer()
     this.running = false
+    this.runningQuality = null
     this.updateBusy()
   }
 
@@ -77,13 +89,28 @@ export class PreviewScheduler {
   private enqueue(job: Job): void {
     if (this.running) {
       this.queued = job
+      this.stopStale()
       return
     }
     this.run(job)
   }
 
+  /**
+   * A chosen-size render that a newer request has made stale can take
+   * seconds at large sizes, so stop it partway. Drafts are quick and always
+   * finish, so dragging a slider keeps showing something; and without
+   * drafts (Standard and smaller) every render is quick, so none are stopped.
+   */
+  private stopStale(): void {
+    if (this.drafts && this.runningQuality === 'preview' && !this.stopRequested) {
+      this.stopRequested = this.hooks.stopCurrent?.() ?? false
+    }
+  }
+
   private run(job: Job): void {
     this.running = true
+    this.runningQuality = job.quality
+    this.stopRequested = false
     this.updateBusy()
     const generation = this.generation
     this.hooks
@@ -93,11 +120,13 @@ export class PreviewScheduler {
         if (generation === this.generation && this.queued === null) this.hooks.draw(pixels)
       })
       .catch((err: unknown) => {
-        if (generation === this.generation) this.hooks.onError(err instanceof Error ? err.message : String(err))
+        if (generation !== this.generation || isRenderStopped(err)) return
+        this.hooks.onError(err instanceof Error ? err.message : String(err))
       })
       .finally(() => {
         if (generation !== this.generation) return
         this.running = false
+        this.runningQuality = null
         const next = this.queued
         this.queued = null
         if (next) this.run(next)

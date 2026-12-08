@@ -3,6 +3,7 @@
  * Runs effects off the main thread so the page stays responsive. Holds the
  * decoded photo in memory; nothing is ever sent over the network.
  */
+import { isRenderStopped, runStoppable } from '../effects/ops/stop'
 import { Pipeline } from './pipeline'
 import { clonePixelBuffer, type PixelBuffer } from './pixels'
 import type { Size, WorkerRequest, WorkerResponse } from './protocol'
@@ -14,6 +15,8 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope
 
 let pipeline: Pipeline | null = null
+/** Shared with the page: renders with an id up to slot 0 should stop. Null without shared memory. */
+let stopBefore: Int32Array | null = null
 
 function readPixels(bitmap: ImageBitmap, width: number, height: number): PixelBuffer {
   const canvas = new OffscreenCanvas(width, height)
@@ -35,6 +38,12 @@ async function toPng(pixels: PixelBuffer): Promise<Blob> {
 }
 
 async function handle(req: WorkerRequest): Promise<void> {
+  if (req.type === 'init') {
+    stopBefore = req.stopBefore
+    scope.postMessage({ type: 'ok', id: req.id })
+    return
+  }
+
   if (req.type === 'load') {
     // Drop the old photo first, so two are never held at once.
     pipeline = null
@@ -46,20 +55,28 @@ async function handle(req: WorkerRequest): Promise<void> {
     const draft = req.draft ? readPixels(bitmap, req.draft.width, req.draft.height) : undefined
     bitmap.close()
     pipeline = new Pipeline(full, preview, { draft })
-    scope.postMessage({ type: 'loaded', id: req.id })
+    scope.postMessage({ type: 'ok', id: req.id })
     return
   }
 
-  if (!pipeline) throw new Error('No photo loaded.')
+  const active = pipeline
+  if (!active) throw new Error('No photo loaded.')
+  const flag = stopBefore
+  const stop = flag ? () => Atomics.load(flag, 0) >= req.id : () => false
   let result: PixelBuffer
-  if (req.target.kind === 'layer') {
-    const effectId = req.target.effectId
-    const layer = req.layers.find((l) => l.effectId === effectId)
-    if (!layer) throw new Error(`No layer for effect "${effectId}".`)
-    // Copy: the cached buffer must stay usable after we hand this one off.
-    result = clonePixelBuffer(pipeline.renderLayer(layer, req.quality))
-  } else {
-    result = pipeline.renderComposite(req.layers, req.quality)
+  try {
+    result = runStoppable(stop, () => {
+      const target = req.target
+      if (target.kind === 'composite') return active.renderComposite(req.layers, req.quality)
+      const layer = req.layers.find((l) => l.effectId === target.effectId)
+      if (!layer) throw new Error(`No layer for effect "${target.effectId}".`)
+      // Copy: the cached buffer must stay usable after we hand this one off.
+      return clonePixelBuffer(active.renderLayer(layer, req.quality))
+    })
+  } catch (err) {
+    if (!isRenderStopped(err)) throw err
+    scope.postMessage({ type: 'stopped', id: req.id })
+    return
   }
 
   if (req.output === 'png') {

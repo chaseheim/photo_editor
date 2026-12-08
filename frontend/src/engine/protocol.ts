@@ -11,6 +11,15 @@ export type RenderTarget = { kind: 'composite' } | { kind: 'layer'; effectId: st
 
 export type WorkerRequest =
   | {
+      /**
+       * Sent once, when cross-origin isolation allows shared memory. Slot 0
+       * holds a request id: every render with an id up to it should stop.
+       */
+      type: 'init'
+      id: number
+      stopBefore: Int32Array
+    }
+  | {
       type: 'load'
       id: number
       bitmap: ImageBitmap
@@ -30,7 +39,8 @@ export type WorkerRequest =
     }
 
 export type WorkerResponse =
-  | { type: 'loaded'; id: number }
+  | { type: 'ok'; id: number }
+  | { type: 'stopped'; id: number }
   | { type: 'pixels'; id: number; width: number; height: number; data: Uint8ClampedArray }
   | { type: 'png'; id: number; blob: Blob }
   | { type: 'error'; id: number; message: string }

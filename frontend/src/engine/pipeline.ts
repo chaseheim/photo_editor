@@ -1,4 +1,5 @@
 import { settingsKey } from '../effects/settings'
+import { checkStop } from '../effects/ops/stop'
 import { requireEffect } from '../effects/registry'
 import type { EffectDefinition } from '../effects/types'
 import type { LayerState } from '../state/project'
@@ -81,6 +82,7 @@ export class Pipeline {
     const key = this.cacheKey(effect, layer, quality)
     const cached = this.cache.get(key)
     if (cached) return cached
+    checkStop()
     const input = this.sources[quality]
     const scale = input.width / this.sources.full.width
     const output = effect.render(input, layer.settings, { scale })
@@ -109,6 +111,7 @@ export class Pipeline {
       mode: l.blendMode,
       opacity: l.opacity,
     }))
+    checkStop()
     return composite(this.sources[quality], steps)
   }
 }
