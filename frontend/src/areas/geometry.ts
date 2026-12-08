@@ -286,3 +286,18 @@ export function replaceArea(mask: AreaMask, area: Area): AreaMask {
 export function removeArea(mask: AreaMask, id: string): AreaMask {
   return { ...mask, areas: mask.areas.filter((a) => a.id !== id) }
 }
+
+/** What each shape is called in the UI. */
+export const SHAPE_NAMES: Readonly<Record<AreaShapeKind, string>> = {
+  box: 'Box',
+  ellipse: 'Circle',
+  freeform: 'Freeform',
+}
+
+/** A short name for each area, such as "Box 1" or "Freeform 2", numbered per shape in list order. */
+export function areaNames(areas: readonly Area[]): Map<string, string> {
+  const counts: Record<AreaShapeKind, number> = { box: 0, ellipse: 0, freeform: 0 }
+  const names = new Map<string, string>()
+  for (const a of areas) names.set(a.id, `${SHAPE_NAMES[a.shape.kind]} ${++counts[a.shape.kind]}`)
+  return names
+}

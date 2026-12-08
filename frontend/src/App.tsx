@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { addArea, removeArea, replaceArea, type AreaMask } from './areas/geometry'
 import { AddEffectMenu } from './components/AddEffectMenu'
+import { AreaEditor, type AreaSession } from './components/AreaEditor'
+import { AreasModal } from './components/AreasModal'
 import { ColumnResizer } from './components/ColumnResizer'
 import { Icon } from './components/Icon'
 import type { LayerChange } from './components/LayerControls'
@@ -9,7 +12,7 @@ import { PreviewCanvas } from './components/PreviewCanvas'
 import { PreviewSizeDialog } from './components/PreviewSizeDialog'
 import { Sidebar } from './components/Sidebar'
 import { UserSettingsMenu } from './components/UserSettingsMenu'
-import { EFFECTS } from './effects/registry'
+import { EFFECTS, requireEffect } from './effects/registry'
 import { EngineClient } from './engine/client'
 import type { PixelBuffer } from './engine/pixels'
 import type { RenderTarget } from './engine/protocol'
@@ -37,6 +40,7 @@ import {
   moveLayer,
   removeLayer,
   updateLayer,
+  type LayerState,
   type ProjectState,
 } from './state/project'
 import { useUserSettings } from './userSettings/useUserSettings'
@@ -87,6 +91,10 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sizeQuestion, setSizeQuestion] = useState<SizeQuestion | null>(null)
   const [showRendering, setShowRendering] = useState(false)
+  /** The layer whose Areas window is open. */
+  const [areasFor, setAreasFor] = useState<string | null>(null)
+  /** Drawing or adjusting an area on the photo. */
+  const [areaSession, setAreaSession] = useState<AreaSession | null>(null)
   /** The open photo's file, kept so it can be reopened at another preview size. */
   const fileRef = useRef<File | null>(null)
   const windowPx = useWindowWidth()
@@ -108,10 +116,19 @@ function App() {
     }
   }, [])
 
+  // While an area is being adjusted, the preview shows it as if it were confirmed.
+  const previewLayers = useMemo(() => {
+    if (areaSession?.phase !== 'adjust') return project.layers
+    const { effectId, area, isNew } = areaSession
+    return project.layers.map((l) =>
+      l.effectId === effectId ? { ...l, mask: isNew ? addArea(l.mask, area) : replaceArea(l.mask, area) } : l,
+    )
+  }, [project, areaSession])
+
   // Re-render the preview whenever the photo or any layer setting changes.
   useEffect(() => {
-    if (photo) engineRef.current?.requestPreview(project.layers)
-  }, [photo, project])
+    if (photo) engineRef.current?.requestPreview(previewLayers)
+  }, [photo, previewLayers])
 
   /** Load a decoded photo into the engine at the wanted preview size (or the nearest that works). */
   const loadPhoto = useCallback(async (file: File, bitmap: ImageBitmap, wanted: PreviewSizeId) => {
@@ -228,7 +245,34 @@ function App() {
   const removeEffect = (effectId: string) => {
     setProject((p) => removeLayer(p, effectId))
     setOpenLayerId((id) => (id === effectId ? null : id))
+    setAreasFor((id) => (id === effectId ? null : id))
+    setAreaSession((s) => (s?.effectId === effectId ? null : s))
   }
+
+  const changeMask = (effectId: string, change: (mask: AreaMask) => AreaMask) =>
+    setProject((p) => {
+      const layer = p.layers.find((l) => l.effectId === effectId)
+      return layer ? updateLayer(p, effectId, { mask: change(layer.mask) }) : p
+    })
+
+  /** Save the area being adjusted and go back to the Areas window. */
+  const confirmArea = () => {
+    if (areaSession?.phase === 'adjust') {
+      const { area, isNew } = areaSession
+      changeMask(areaSession.effectId, (m) => (isNew ? addArea(m, area) : replaceArea(m, area)))
+    }
+    setAreasFor(areaSession?.effectId ?? null)
+    setAreaSession(null)
+  }
+
+  /** Drop the area being drawn or the changes to it, and go back to the Areas window. */
+  const discardArea = () => {
+    setAreasFor(areaSession?.effectId ?? null)
+    setAreaSession(null)
+  }
+
+  const areasLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areasFor)
+  const sessionLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areaSession?.effectId)
 
   const anyVisible = project.layers.some((l) => l.enabled)
   const base = photo ? baseName(photo.name) : 'photo'
@@ -284,6 +328,10 @@ function App() {
               onChange={changeLayer}
               onMove={(id, direction) => setProject((p) => moveLayer(p, id, direction))}
               onRemove={removeEffect}
+              onOpenAreas={(id) => {
+                setAreaSession(null)
+                setAreasFor(id)
+              }}
               onExportLayer={(id) => exportPng({ kind: 'layer', effectId: id }, `${base}-${id}.png`)}
               exportDisabled={exportDisabled}
             />
@@ -317,6 +365,16 @@ function App() {
           ) : (
             <p className="empty">Choose a photo to start.</p>
           )}
+          {photo && preview && areaSession && sessionLayer && (
+            <AreaEditor
+              session={areaSession}
+              aspect={photo.width / photo.height}
+              others={sessionLayer.mask.areas.filter((a) => areaSession.phase === 'draw' || a.id !== areaSession.area.id)}
+              onChange={setAreaSession}
+              onConfirm={confirmArea}
+              onDiscard={discardArea}
+            />
+          )}
           {photo && showRendering && (
             <p className="render-status" role="status">
               <Icon name="loader" />
@@ -340,6 +398,28 @@ function App() {
           </p>
         )}
       </main>
+
+      {areasLayer && (
+        <AreasModal
+          open={areaSession === null}
+          layerName={requireEffect(areasLayer.effectId).name}
+          mask={areasLayer.mask}
+          canDraw={photo !== null && preview !== null && busy === null}
+          onClose={() => setAreasFor(null)}
+          onAdd={(kind, mode) => {
+            setAreaSession({ phase: 'draw', effectId: areasLayer.effectId, kind, mode })
+            setAreasFor(null)
+          }}
+          onEdit={(areaId) => {
+            const area = areasLayer.mask.areas.find((a) => a.id === areaId)
+            if (!area) return
+            setAreaSession({ phase: 'adjust', effectId: areasLayer.effectId, area, isNew: false })
+            setAreasFor(null)
+          }}
+          onDelete={(areaId) => changeMask(areasLayer.effectId, (m) => removeArea(m, areaId))}
+          onSoftnessChange={(softness) => changeMask(areasLayer.effectId, (m) => ({ ...m, softness }))}
+        />
+      )}
 
       <AddEffectMenu
         open={menuOpen}

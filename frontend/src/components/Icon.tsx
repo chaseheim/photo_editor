@@ -1,6 +1,14 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  Circle,
+  LassoSelect,
+  Minus,
+  Pencil,
+  Square,
+  SquareDashed,
+  Trash2,
   ChevronRight,
   Download,
   Eye,
@@ -37,6 +45,14 @@ const ICONS = {
   zoomIn: ZoomIn,
   scan: Scan,
   expand: Expand,
+  areas: SquareDashed,
+  box: Square,
+  ellipse: Circle,
+  freeform: LassoSelect,
+  minus: Minus,
+  edit: Pencil,
+  trash: Trash2,
+  check: Check,
 } as const satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS
