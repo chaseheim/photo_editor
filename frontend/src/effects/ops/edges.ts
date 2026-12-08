@@ -195,3 +195,24 @@ export function dilate(values: Float32Array, width: number, height: number, r: n
   maxPass(tmp, out, height, width, width, 1, r)
   return out
 }
+
+/**
+ * Thicken 1-pixel lines to `lineWidth` pixels, which need not be a whole
+ * number. A window can only grow a line by whole pixels on both sides
+ * (1, 3, 5... wide), so the whole part of the radius is dilated at full
+ * strength and the leftover fraction becomes one more ring at that fraction
+ * of the strength. Width 2 is then a full centre pixel plus half-strength
+ * sides, and small changes in width always show, even on a downscaled
+ * preview where a setting maps to a fraction of a pixel.
+ */
+export function dilateToWidth(values: Float32Array, width: number, height: number, lineWidth: number): Float32Array {
+  const r = Math.max(0, (lineWidth - 1) / 2)
+  const whole = Math.floor(r)
+  const frac = r - whole
+  const core = dilate(values, width, height, whole)
+  if (frac < 1e-3) return core
+  const ring = dilate(values, width, height, whole + 1)
+  const out = core === values ? new Float32Array(values) : core
+  for (let p = 0; p < out.length; p++) out[p] = Math.max(out[p], frac * ring[p])
+  return out
+}
