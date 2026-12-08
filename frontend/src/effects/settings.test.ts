@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { defaultSettings, sanitizeSettings, sanitizeValue, settingsKey, validateEffectDefinition } from './settings'
+import type { EffectDefinition } from './types'
+import { createPixelBuffer } from '../engine/pixels'
+
+const sample: EffectDefinition = {
+  id: 'sample',
+  name: 'Sample',
+  description: '',
+  settings: [
+    { kind: 'range', key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.1, default: 0.5 },
+    { kind: 'toggle', key: 'invert', label: 'Invert', default: false },
+    {
+      kind: 'select',
+      key: 'algo',
+      label: 'Algorithm',
+      options: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+      default: 'a',
+    },
+    { kind: 'color', key: 'color', label: 'Color', default: '#ffffff' },
+  ],
+  render: (input) => createPixelBuffer(input.width, input.height),
+}
+
+describe('defaultSettings', () => {
+  it('uses every default', () => {
+    expect(defaultSettings(sample)).toEqual({ strength: 0.5, invert: false, algo: 'a', color: '#ffffff' })
+  })
+})
+
+describe('sanitizeValue', () => {
+  const [range, toggle, select, color] = sample.settings
+  it('clamps and snaps ranges to the step', () => {
+    expect(sanitizeValue(range, 5)).toBe(1)
+    expect(sanitizeValue(range, -1)).toBe(0)
+    expect(sanitizeValue(range, 0.33)).toBe(0.3)
+    expect(sanitizeValue(range, Number.NaN)).toBe(0.5)
+    expect(sanitizeValue(range, '0.2')).toBe(0.5)
+  })
+  it('rejects wrong types and unknown options', () => {
+    expect(sanitizeValue(toggle, 'yes')).toBe(false)
+    expect(sanitizeValue(toggle, true)).toBe(true)
+    expect(sanitizeValue(select, 'z')).toBe('a')
+    expect(sanitizeValue(select, 'b')).toBe('b')
+    expect(sanitizeValue(color, 'red')).toBe('#ffffff')
+    expect(sanitizeValue(color, '#AABBCC')).toBe('#aabbcc')
+  })
+})
+
+describe('sanitizeSettings', () => {
+  it('fills missing keys and drops unknown ones', () => {
+    expect(sanitizeSettings(sample, { strength: 0.9, extra: 1 })).toEqual({
+      strength: 0.9,
+      invert: false,
+      algo: 'a',
+      color: '#ffffff',
+    })
+  })
+  it('handles non-objects', () => {
+    expect(sanitizeSettings(sample, null)).toEqual(defaultSettings(sample))
+    expect(sanitizeSettings(sample, 'nope')).toEqual(defaultSettings(sample))
+  })
+})
+
+describe('settingsKey', () => {
+  it('ignores key order and changes with values', () => {
+    const a = settingsKey(sample, { strength: 0.5, invert: false, algo: 'a', color: '#ffffff' })
+    const b = settingsKey(sample, { color: '#ffffff', algo: 'a', invert: false, strength: 0.5 })
+    const c = settingsKey(sample, { strength: 0.6, invert: false, algo: 'a', color: '#ffffff' })
+    expect(a).toBe(b)
+    expect(a).not.toBe(c)
+  })
+})
+
+describe('validateEffectDefinition', () => {
+  it('accepts a valid definition', () => {
+    expect(validateEffectDefinition(sample)).toEqual([])
+  })
+  it('reports mistakes', () => {
+    const bad: EffectDefinition = {
+      ...sample,
+      id: 'Bad Id',
+      settings: [
+        { kind: 'range', key: 'x', label: 'X', min: 1, max: 0, step: 0, default: 5 },
+        { kind: 'toggle', key: 'x', label: 'X', default: true },
+        { kind: 'select', key: 's', label: 'S', options: [], default: 'q' },
+        { kind: 'color', key: 'c', label: 'C', default: 'blue' },
+      ],
+    }
+    expect(validateEffectDefinition(bad)).toHaveLength(8)
+  })
+})

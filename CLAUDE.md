@@ -6,6 +6,7 @@ Browser-based photo editor. FastAPI backend serves a Vite + React front end.
 - Python 3.11+
 - FastAPI, served by Uvicorn
 - Pytest (with FastAPI's TestClient) for backend tests
+- Vitest for front end unit tests
 - React + TypeScript, built with Vite
 - Node.js 20.19+ / 22.12+ and npm
 - oxlint for front end linting
@@ -30,7 +31,7 @@ Browser-based photo editor. FastAPI backend serves a Vite + React front end.
 ## Workflow
 - Plan before implementing major features, and agree on the plan first.
 - Implement one feature at a time.
-- Run tests after making changes (`pytest` in `backend/`, `npm run build` and `npm run lint` in `frontend/`).
+- Run tests after making changes (`pytest` in `backend/`, `npm test`, `npm run build` and `npm run lint` in `frontend/`).
 - Explain significant architectural decisions.
 - Never commit changes without approval.
 - Work on a feature branch and open a pull request for review; don't push to `main` directly.

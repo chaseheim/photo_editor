@@ -1,0 +1,78 @@
+import type { PixelBuffer } from '../engine/pixels'
+
+/** A value a setting can hold. Kept to JSON-friendly primitives for presets. */
+export type SettingValue = number | boolean | string
+
+/** A number picked with a slider. */
+export interface RangeSetting {
+  readonly kind: 'range'
+  readonly key: string
+  readonly label: string
+  readonly min: number
+  readonly max: number
+  readonly step: number
+  readonly default: number
+  /** Optional unit shown next to the value, such as "px" or "%". */
+  readonly unit?: string
+  /**
+   * When true, the value is a length in full-resolution pixels. The pipeline
+   * hands effects a `scale` so they can shrink it for the downscaled preview.
+   */
+  readonly scalesWithImage?: boolean
+}
+
+export interface ToggleSetting {
+  readonly kind: 'toggle'
+  readonly key: string
+  readonly label: string
+  readonly default: boolean
+}
+
+export interface SelectSetting {
+  readonly kind: 'select'
+  readonly key: string
+  readonly label: string
+  readonly options: readonly { readonly value: string; readonly label: string }[]
+  readonly default: string
+}
+
+/** A color as a #rrggbb hex string. */
+export interface ColorSetting {
+  readonly kind: 'color'
+  readonly key: string
+  readonly label: string
+  readonly default: string
+}
+
+export type SettingDef = RangeSetting | ToggleSetting | SelectSetting | ColorSetting
+
+/** Current values for one effect's settings, keyed by SettingDef.key. */
+export type SettingsValues = Readonly<Record<string, SettingValue>>
+
+export interface RenderContext {
+  /**
+   * Size of the image being rendered relative to the full-resolution photo
+   * (1 for export, below 1 for the live preview). Multiply pixel-sized
+   * settings by this so the preview matches the export.
+   */
+  readonly scale: number
+}
+
+/**
+ * Everything the app needs to know about one effect. Adding an effect means
+ * writing one of these and listing it in the registry; the UI, caching,
+ * preview and export all work from this definition.
+ */
+export interface EffectDefinition {
+  /** Stable id, used in saved settings. Lowercase letters, digits and dashes. */
+  readonly id: string
+  readonly name: string
+  readonly description: string
+  readonly settings: readonly SettingDef[]
+  /**
+   * Turn the original photo into a new layer the same size as the input.
+   * Must not modify `input`. Transparent pixels in the output let the photo
+   * show through when the layer is blended.
+   */
+  render(input: PixelBuffer, settings: SettingsValues, ctx: RenderContext): PixelBuffer
+}

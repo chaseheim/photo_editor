@@ -1,8 +1,8 @@
 # Photo Editor
 
-A browser-based photo editor. The backend is **FastAPI** served by **Uvicorn**; the front end is **React** built with **Vite** and served as static files by FastAPI.
+A browser app that generates effect layers (edges, glitch, ASCII and more) from your photo. All image processing runs in the browser, so photos are never uploaded. The backend is **FastAPI** served by **Uvicorn**; the front end is **React** built with **Vite** and served as static files by FastAPI.
 
-This is the base scaffold only: a placeholder page and a `/healthz` endpoint. Photo features come next.
+The effect framework is in place with one placeholder effect (Invert). Real effects come next.
 
 ## Requirements
 
@@ -55,7 +55,18 @@ cd frontend && npm install && npm run build && cd ..
 ```bat
 cd backend
 ..\.venv\Scripts\python -m pytest
+cd ..\frontend
+npm test          :: Vitest unit tests for the effect framework
+npm run lint
+npm run build
 ```
+
+## Adding an effect
+
+1. Create `frontend/src/effects/<name>.ts` exporting an `EffectDefinition`: an id, a name, a list of settings (`range`, `toggle`, `select` or `color`, each with a default) and a `render(input, settings, ctx)` function that returns a new layer the same size as the input.
+2. Add it to the `EFFECTS` list in `frontend/src/effects/registry.ts`.
+
+The settings panel, on/off toggle, opacity and blend mode, caching, preview and PNG export all come from the definition. For settings measured in pixels (blur radius, line width), multiply by `ctx.scale` so the downscaled preview matches the full-size export. `npm test` checks every registered effect's definition automatically.
 
 ## Layout
 
@@ -65,7 +76,12 @@ backend/
   tests/              pytest tests
   requirements*.txt
 frontend/             Vite + React + TypeScript
-  src/App.tsx         placeholder page (shows backend health)
+  src/App.tsx         main page: photo picker, preview, effect panels, export
+  src/effects/        effect definitions, settings schema, registry
+  src/engine/         Web Worker, render pipeline, cache, blend modes
+  src/image/          file checks, decoding, sizing, downloads
+  src/state/          layer settings as plain data (for presets later)
+  src/components/     React UI
 setup.bat / start.bat / dev.bat
 ```
 
