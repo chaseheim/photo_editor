@@ -3,11 +3,26 @@ import type { PixelBuffer } from '../engine/pixels'
 /** A value a setting can hold. Kept to JSON-friendly primitives for presets. */
 export type SettingValue = number | boolean | string
 
-/** A number picked with a slider. */
-export interface RangeSetting {
-  readonly kind: 'range'
+/**
+ * Show a setting only while another setting has one of the given values, such
+ * as a threshold that only one algorithm uses. Hidden settings keep their
+ * values and are still passed to render().
+ */
+export interface VisibleWhen {
+  readonly key: string
+  readonly equals: SettingValue | readonly SettingValue[]
+}
+
+/** Fields every kind of setting shares. */
+interface SettingBase {
   readonly key: string
   readonly label: string
+  readonly visibleWhen?: VisibleWhen
+}
+
+/** A number picked with a slider. */
+export interface RangeSetting extends SettingBase {
+  readonly kind: 'range'
   readonly min: number
   readonly max: number
   readonly step: number
@@ -21,26 +36,20 @@ export interface RangeSetting {
   readonly scalesWithImage?: boolean
 }
 
-export interface ToggleSetting {
+export interface ToggleSetting extends SettingBase {
   readonly kind: 'toggle'
-  readonly key: string
-  readonly label: string
   readonly default: boolean
 }
 
-export interface SelectSetting {
+export interface SelectSetting extends SettingBase {
   readonly kind: 'select'
-  readonly key: string
-  readonly label: string
   readonly options: readonly { readonly value: string; readonly label: string }[]
   readonly default: string
 }
 
 /** A color as a #rrggbb hex string. */
-export interface ColorSetting {
+export interface ColorSetting extends SettingBase {
   readonly kind: 'color'
-  readonly key: string
-  readonly label: string
   readonly default: string
 }
 
