@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultLayer, type LayerState } from '../state/project'
 import { createPixelBuffer, type PixelBuffer } from './pixels'
+import { RenderStopped } from '../effects/ops/stop'
 import { PreviewScheduler, SETTLE_MS } from './previewScheduler'
 
 /**
@@ -9,20 +10,28 @@ import { PreviewScheduler, SETTLE_MS } from './previewScheduler'
  * request a drawn result came from.
  */
 function setup() {
-  const calls: { quality: string; opacity: number; finish: () => void }[] = []
+  const calls: { quality: string; opacity: number; finish: () => void; stopped: boolean }[] = []
+  const errors: string[] = []
   const drawn: number[] = []
   const busy: boolean[] = []
   const scheduler = new PreviewScheduler({
     render: (layers, quality) =>
-      new Promise<PixelBuffer>((resolve) => {
+      new Promise<PixelBuffer>((resolve, reject) => {
         const opacity = layers[0].opacity
-        calls.push({ quality, opacity, finish: () => resolve(createPixelBuffer(Math.round(opacity * 10), 1)) })
+        calls.push({ quality, opacity, finish: () => resolve(createPixelBuffer(Math.round(opacity * 10), 1)), stopped: false })
+        running = { reject }
       }),
+    stopCurrent: () => {
+      calls.at(-1)!.stopped = true
+      running?.reject(new RenderStopped())
+      return true
+    },
     draw: (pixels) => drawn.push(pixels.width / 10),
-    onError: () => {},
+    onError: (m) => errors.push(m),
     onBusyChange: (b) => busy.push(b),
   })
-  return { scheduler, calls, drawn, busy }
+  let running: { reject: (e: Error) => void } | null = null
+  return { scheduler, calls, drawn, busy, errors }
 }
 
 const at = (opacity: number): LayerState[] => [{ ...defaultLayer('invert'), opacity }]
@@ -102,5 +111,40 @@ describe('PreviewScheduler', () => {
     calls[0].finish()
     await flush()
     expect(drawn).toEqual([])
+  })
+
+  it('stops a stale chosen-size render partway and starts the newer draft', async () => {
+    const { scheduler, calls, drawn, errors } = setup()
+    scheduler.reset(true)
+    scheduler.request(at(0.1))
+    calls[0].finish()
+    await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    expect(calls[1]).toMatchObject({ quality: 'preview', opacity: 0.1 })
+    // The slider moves while the big render runs.
+    scheduler.request(at(0.2))
+    expect(calls[1].stopped).toBe(true)
+    await flush()
+    expect(calls[2]).toMatchObject({ quality: 'draft', opacity: 0.2 })
+    calls[2].finish()
+    await flush()
+    expect(drawn).toEqual([0.1, 0.2])
+    // Stopping is not an error to show.
+    expect(errors).toEqual([])
+  })
+
+  it('never stops drafts, so dragging always shows something', async () => {
+    const { scheduler, calls } = setup()
+    scheduler.reset(true)
+    scheduler.request(at(0.1))
+    scheduler.request(at(0.2))
+    expect(calls[0].stopped).toBe(false)
+  })
+
+  it('never stops renders when drafts are off', async () => {
+    const { scheduler, calls } = setup()
+    scheduler.reset(false)
+    scheduler.request(at(0.1))
+    scheduler.request(at(0.2))
+    expect(calls[0].stopped).toBe(false)
   })
 })

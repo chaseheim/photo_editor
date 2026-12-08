@@ -1,4 +1,5 @@
 import { createPixelBuffer, type PixelBuffer } from '../../engine/pixels'
+import { checkStop } from './stop'
 
 /**
  * Widths of the box blurs whose repeated application approximates a Gaussian
@@ -24,6 +25,7 @@ export function boxSizesForGauss(sigma: number, passes = 3): number[] {
 function boxPassRows(src: Float32Array, dst: Float32Array, width: number, height: number, r: number) {
   const norm = 1 / (2 * r + 1)
   for (let y = 0; y < height; y++) {
+    checkStop()
     const row = y * width * 4
     const lastPx = row + (width - 1) * 4
     // Window centred on pixel -1, so the first step below centres it on 0.
@@ -69,6 +71,7 @@ function boxPassColumns(src: Float32Array, dst: Float32Array, width: number, hei
     sums[i] = s
   }
   for (let y = 0; y < height; y++) {
+    checkStop()
     const add = y + r < height ? (y + r) * rowLen : lastRow
     const sub = y - r - 1 >= 0 ? (y - r - 1) * rowLen : 0
     const o = y * rowLen

@@ -1,4 +1,5 @@
 import type { PixelBuffer } from '../../engine/pixels'
+import { checkStop } from './stop'
 
 /**
  * Brightness of each pixel from 0 to 1 (Rec. 601 weights), multiplied by
@@ -30,6 +31,7 @@ export function sobel(lum: Float32Array, width: number, height: number): Gradien
   const gy = new Float32Array(n)
   const magnitude = new Float32Array(n)
   for (let y = 0; y < height; y++) {
+    checkStop()
     const up = Math.max(0, y - 1) * width
     const row = y * width
     const down = Math.min(height - 1, y + 1) * width
@@ -104,6 +106,7 @@ export function canny(grad: Gradient, width: number, height: number, low: number
   const T1 = 0.41421356
   const T2 = 2.41421356
   for (let y = 1; y < height - 1; y++) {
+    checkStop()
     for (let x = 1; x < width - 1; x++) {
       const p = y * width + x
       const m = magnitude[p]
@@ -171,6 +174,7 @@ function maxPass(src: Float32Array, dst: Float32Array, len: number, lines: numbe
     return k < 0 || k >= len ? 0 : src[base + k * stride]
   }
   for (let line = 0; line < lines; line++) {
+    checkStop()
     const base = line * lineStep
     for (let start = 0; start < padded; start += w) {
       const end = Math.min(start + w, padded)
