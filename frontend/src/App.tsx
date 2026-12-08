@@ -7,6 +7,7 @@ import { LayerList } from './components/LayerList'
 import { PhotoPicker } from './components/PhotoPicker'
 import { PreviewCanvas } from './components/PreviewCanvas'
 import { Sidebar } from './components/Sidebar'
+import { UserSettingsMenu } from './components/UserSettingsMenu'
 import { EFFECTS } from './effects/registry'
 import { EngineClient } from './engine/client'
 import type { PixelBuffer } from './engine/pixels'
@@ -27,6 +28,7 @@ import {
   updateLayer,
   type ProjectState,
 } from './state/project'
+import { useUserSettings } from './userSettings/useUserSettings'
 
 interface Photo {
   name: string
@@ -44,6 +46,8 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [openLayerId, setOpenLayerId] = useState<string | null>(null)
   const [layout, setLayout] = useSidebarLayout()
+  const [userSettings, setUserSettings, colorMode] = useUserSettings()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const windowPx = useWindowWidth()
 
   useEffect(() => {
@@ -123,7 +127,18 @@ function App() {
   return (
     <div className="app" style={appStyle}>
       <aside className="sidebar">
-        <h1 className="app-title">Photo Effects</h1>
+        <header className="app-header">
+          <h1 className="app-title">Photo Effects</h1>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="User settings"
+            title="User settings"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Icon name="settings" />
+          </button>
+        </header>
         <Sidebar
           layout={layout}
           onLayoutChange={(change) => setLayout((l) => ({ ...l, ...change }))}
@@ -204,6 +219,14 @@ function App() {
         isAdded={(id) => hasLayer(project, id)}
         onAdd={addEffect}
         onClose={() => setMenuOpen(false)}
+      />
+
+      <UserSettingsMenu
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={userSettings}
+        onChange={setUserSettings}
+        mode={colorMode}
       />
     </div>
   )
