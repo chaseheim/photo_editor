@@ -5,6 +5,24 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Photo Editor</title>
+    <script>
+      // Apply the saved theme before the page draws, so it never flashes the
+      // wrong mode. The app does the full job in src/userSettings/; keep the
+      // storage key and defaults here in step with userSettings.ts.
+      ;(function () {
+        var s = {}
+        try {
+          s = JSON.parse(localStorage.getItem('photo-effects.user-settings')) || {}
+        } catch (e) {}
+        var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        var mode = dark ? 'dark' : 'light'
+        var accent = s.accent && s.accent[mode]
+        if (!/^#[0-9a-f]{6}$/i.test(accent)) accent = dark ? '#ffffff' : '#000000'
+        var root = document.documentElement
+        root.dataset.theme = mode
+        root.style.setProperty('--accent', accent)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
