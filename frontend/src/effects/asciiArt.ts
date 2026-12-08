@@ -155,7 +155,7 @@ export const asciiArtEffect: EffectDefinition = {
       label: 'Font size',
       icon: 'a-large-small',
       min: 4,
-      max: 64,
+      max: 512,
       step: 1,
       default: 12,
       unit: 'px',
@@ -180,32 +180,6 @@ export const asciiArtEffect: EffectDefinition = {
       visibleWhen: { key: 'edges', equals: true },
     },
     { kind: 'toggle', key: 'edgesOnly', label: 'Edges only', icon: 'pen-line', default: false, visibleWhen: { key: 'edges', equals: true } },
-    { kind: 'toggle', key: 'overlay', label: 'Overlay original', icon: 'layers', default: true },
-    {
-      kind: 'range',
-      key: 'overlayOpacity',
-      label: 'Overlay opacity',
-      icon: 'percent',
-      min: 0,
-      max: 100,
-      step: 1,
-      default: 50,
-      unit: '%',
-      visibleWhen: { key: 'overlay', equals: true },
-    },
-    {
-      kind: 'range',
-      key: 'overlayBlur',
-      label: 'Overlay blur',
-      icon: 'droplet',
-      min: 0,
-      max: 50,
-      step: 0.5,
-      default: 0,
-      unit: 'px',
-      scalesWithImage: true,
-      visibleWhen: { key: 'overlay', equals: true },
-    },
     {
       kind: 'select',
       key: 'textColorMode',
@@ -218,14 +192,39 @@ export const asciiArtEffect: EffectDefinition = {
       default: 'custom',
     },
     { kind: 'color', key: 'textColor', label: 'Custom color', icon: 'palette', default: '#ffffff', visibleWhen: { key: 'textColorMode', equals: 'custom' } },
-    { kind: 'toggle', key: 'background', label: 'Background', icon: 'paint-bucket', default: false },
+    { kind: 'toggle', key: 'background', label: 'Background', icon: 'paint-bucket', default: true },
+    {
+      kind: 'select',
+      key: 'backgroundFill',
+      label: 'Background fill',
+      icon: 'image',
+      options: [
+        { value: 'original', label: 'Original', hint: 'The photo under the text' },
+        { value: 'solid', label: 'Solid color' },
+      ],
+      default: 'original',
+      visibleWhen: { key: 'background', equals: true },
+    },
+    {
+      kind: 'range',
+      key: 'backgroundBlur',
+      label: 'Background blur',
+      icon: 'droplet',
+      min: 0,
+      max: 50,
+      step: 0.5,
+      default: 0,
+      unit: 'px',
+      scalesWithImage: true,
+      visibleWhen: { key: 'backgroundFill', equals: 'original' },
+    },
     {
       kind: 'color',
       key: 'backgroundColor',
       label: 'Background color',
       icon: 'paint-bucket',
       default: '#000000',
-      visibleWhen: { key: 'background', equals: true },
+      visibleWhen: { key: 'backgroundFill', equals: 'solid' },
     },
   ],
   render(input, settings, ctx) {
@@ -234,7 +233,9 @@ export const asciiArtEffect: EffectDefinition = {
     const fontId = isFontId(settings.font) ? settings.font : 'monospace'
     const fontStack = FONT_STACKS[fontId]
     const painter = painterFor(fontStack)
-    const ramp = rampFor(isCharSetId(settings.charset) ? settings.charset : 'standard', painter, fontStack)
+    const charset = isCharSetId(settings.charset) ? settings.charset : 'standard'
+    const ramp = rampFor(charset, painter, fontStack)
+    const binary = charset === 'binary'
 
     // Sizes in full-resolution pixels; the grid scales them to the output.
     const fontSize = Number(settings.fontSize)
@@ -256,30 +257,33 @@ export const asciiArtEffect: EffectDefinition = {
     for (let row = 0; row < grid.rows; row++) {
       for (let col = 0; col < grid.cols; col++) {
         const c = row * grid.cols + col
-        let ch = edges?.[c] ?? ''
+        // Binary stays only 1s and 0s: edges are marked with a 1.
+        let ch = edges?.[c] ? (binary ? '1' : edges[c]) : ''
         if (!ch) ch = edgesOnly ? ' ' : charForTone(ramp, adjustTone(stats.tone[c], contrast, brightness, invert))
         if (ch !== ' ') glyphs.push({ ch, x: (col + 0.5) * grid.cellW, y: (row + 0.5) * grid.cellH })
       }
     }
     const coverage = painter.paint(width, height, fontSize * scale, glyphs)
 
-    // Compose bottom to top: background color, original photo, text.
+    // Compose bottom to top: background (the photo or a solid color), then
+    // text. Without a background everything but the text stays transparent.
     const acc = new Float32Array(width * height * 4)
     if (settings.background === true) {
-      const [r, g, b] = hexToRgb(String(settings.backgroundColor))
-      for (let i = 0; i < acc.length; i += 4) {
-        acc[i] = r
-        acc[i + 1] = g
-        acc[i + 2] = b
-        acc[i + 3] = 1
-      }
-    }
-    if (settings.overlay === true) {
-      const opacity = Number(settings.overlayOpacity) / 100
-      if (opacity > 0) {
-        const photo = gaussianBlur(input, Number(settings.overlayBlur) * scale).data
+      if (settings.backgroundFill === 'solid') {
+        const [r, g, b] = hexToRgb(String(settings.backgroundColor))
         for (let i = 0; i < acc.length; i += 4) {
-          over(acc, i, photo[i], photo[i + 1], photo[i + 2], (photo[i + 3] / 255) * opacity)
+          acc[i] = r
+          acc[i + 1] = g
+          acc[i + 2] = b
+          acc[i + 3] = 1
+        }
+      } else {
+        const photo = gaussianBlur(input, Number(settings.backgroundBlur) * scale).data
+        for (let i = 0; i < acc.length; i += 4) {
+          acc[i] = photo[i]
+          acc[i + 1] = photo[i + 1]
+          acc[i + 2] = photo[i + 2]
+          acc[i + 3] = photo[i + 3] / 255
         }
       }
     }

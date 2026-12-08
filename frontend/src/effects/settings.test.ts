@@ -7,7 +7,7 @@ import {
   settingsKey,
   validateEffectDefinition,
 } from './settings'
-import type { EffectDefinition } from './types'
+import type { EffectDefinition, SettingDef } from './types'
 import { createPixelBuffer } from '../engine/pixels'
 
 const sample: EffectDefinition = {
@@ -122,6 +122,25 @@ describe('isSettingVisible', () => {
     expect(isSettingVisible(onlyB, { algo: 'a' })).toBe(false)
     expect(isSettingVisible(onlyB, { algo: 'b' })).toBe(true)
     expect(isSettingVisible(aOrB, { algo: 'a' })).toBe(true)
+  })
+
+  it('hides a setting whose controlling setting is hidden', () => {
+    const toggle: SettingDef = { kind: 'toggle', key: 'on', label: 'On', icon: 'zap', default: true }
+    const fill: SettingDef = {
+      kind: 'select',
+      key: 'fill',
+      label: 'Fill',
+      icon: 'image',
+      options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }],
+      default: 'b',
+      visibleWhen: { key: 'on', equals: true },
+    }
+    const color: SettingDef = { kind: 'color', key: 'c', label: 'C', icon: 'palette', default: '#000000', visibleWhen: { key: 'fill', equals: 'b' } }
+    const all = [toggle, fill, color]
+    expect(isSettingVisible(color, { on: true, fill: 'b' }, all)).toBe(true)
+    expect(isSettingVisible(color, { on: false, fill: 'b' }, all)).toBe(false)
+    // Without the list, only the direct condition counts.
+    expect(isSettingVisible(color, { on: false, fill: 'b' })).toBe(true)
   })
 })
 

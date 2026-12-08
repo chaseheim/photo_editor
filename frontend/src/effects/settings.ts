@@ -44,12 +44,20 @@ export function sanitizeSettings(effect: EffectDefinition, raw: unknown): Settin
   return values
 }
 
-/** Whether a setting's control should be shown for the current values. */
-export function isSettingVisible(def: SettingDef, values: SettingsValues): boolean {
+/**
+ * Whether a setting's control should be shown for the current values. Pass
+ * the effect's settings as `all` to also hide a setting whose controlling
+ * setting is itself hidden, such as a color that belongs to a fill choice
+ * that only shows while a toggle is on.
+ */
+export function isSettingVisible(def: SettingDef, values: SettingsValues, all?: readonly SettingDef[], depth = 0): boolean {
   if (!def.visibleWhen) return true
   const { key, equals } = def.visibleWhen
   const current = values[key]
-  return Array.isArray(equals) ? equals.includes(current) : equals === current
+  const matches = Array.isArray(equals) ? equals.includes(current) : equals === current
+  if (!matches || !all || depth > all.length) return matches
+  const parent = all.find((d) => d.key === key)
+  return parent ? isSettingVisible(parent, values, all, depth + 1) : matches
 }
 
 /** A stable string for a settings object, used as a cache key. */
