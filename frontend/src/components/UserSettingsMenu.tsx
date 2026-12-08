@@ -1,8 +1,10 @@
 import {
   DEFAULT_ACCENT,
+  PREVIEW_SIZE_SETTING_CHOICES,
   THEME_CHOICES,
   withAccent,
   type ColorMode,
+  type PreviewSizeSetting,
   type ThemeChoice,
   type UserSettings,
 } from '../userSettings/userSettings'
@@ -19,7 +21,7 @@ interface Props {
   mode: ColorMode
 }
 
-/** User Settings window: theme (System, Light, Dark) and the accent color. */
+/** User Settings window: theme (System, Light, Dark), the accent color and the photo preview size. */
 export function UserSettingsMenu({ open, onClose, settings, onChange, mode }: Props) {
   const accent = settings.accent[mode]
   const isDefaultAccent = accent === DEFAULT_ACCENT[mode]
@@ -68,6 +70,21 @@ export function UserSettingsMenu({ open, onClose, settings, onChange, mode }: Pr
               Reset to default
             </button>
           </div>
+        </section>
+
+        <section className="user-setting" aria-labelledby="user-setting-preview-size">
+          <h3 id="user-setting-preview-size">Photo preview</h3>
+          <p className="empty-note">
+            How big the live preview is when a photo opens. Ask shows the choices, with their trade-offs, each time.
+            Bigger previews look sharper but update more slowly and use more memory. Exports are always full size.
+          </p>
+          <RadioGroup<PreviewSizeSetting>
+            name="user-setting-preview-size"
+            labelledBy="user-setting-preview-size"
+            options={PREVIEW_SIZE_SETTING_CHOICES}
+            value={settings.previewSize}
+            onChange={(previewSize) => onChange({ ...settings, previewSize })}
+          />
         </section>
       </div>
     </Modal>

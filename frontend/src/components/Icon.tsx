@@ -5,10 +5,17 @@ import {
   Download,
   Eye,
   EyeOff,
+  Image,
+  LoaderCircle,
+  Expand,
   Plus,
+  Scan,
   Settings,
+  TriangleAlert,
   Upload,
   X,
+  Zap,
+  ZoomIn,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -23,6 +30,13 @@ const ICONS = {
   upload: Upload,
   download: Download,
   settings: Settings,
+  warning: TriangleAlert,
+  loader: LoaderCircle,
+  zap: Zap,
+  image: Image,
+  zoomIn: ZoomIn,
+  scan: Scan,
+  expand: Expand,
 } as const satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

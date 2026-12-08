@@ -53,7 +53,7 @@ describe('Pipeline', () => {
         return invertEffect.render(input, settings, ctx)
       },
     }
-    const pipeline = new Pipeline(photo(8, 8), photo(2, 2), () => spy)
+    const pipeline = new Pipeline(photo(8, 8), photo(2, 2), { lookup: () => spy })
     const layer = defaultLayer('invert')
     pipeline.renderLayer(layer, 'preview')
     pipeline.renderLayer(layer, 'full')
@@ -62,12 +62,50 @@ describe('Pipeline', () => {
 
   it('rejects layers of the wrong size', () => {
     const broken: EffectDefinition = { ...invertEffect, render: () => createPixelBuffer(1, 1) }
-    const pipeline = new Pipeline(photo(4, 4), photo(2, 2), () => broken)
+    const pipeline = new Pipeline(photo(4, 4), photo(2, 2), { lookup: () => broken })
     expect(() => pipeline.renderLayer(defaultLayer('invert'), 'preview')).toThrow(/wrong size/)
   })
 
   it('rejects unknown effects', () => {
     const pipeline = new Pipeline(photo(1, 1), photo(1, 1))
     expect(() => pipeline.renderLayer({ ...defaultLayer('invert'), effectId: 'nope' }, 'preview')).toThrow()
+  })
+
+  it('shares pixels and cached layers when the preview is the full photo', () => {
+    const full = photo(4, 4)
+    const pipeline = new Pipeline(full, full)
+    const layer = defaultLayer('invert')
+    const shown = pipeline.renderLayer(layer, 'preview')
+    expect(pipeline.renderLayer(layer, 'full')).toBe(shown)
+    expect(pipeline.renderCount).toBe(1)
+    expect(pipeline.source('preview')).toBe(pipeline.source('full'))
+  })
+
+  it('renders drafts from their own smaller copy', () => {
+    const pipeline = new Pipeline(photo(8, 8), photo(4, 4), { draft: photo(2, 2) })
+    const layer = defaultLayer('invert')
+    expect(pipeline.renderComposite([layer], 'draft').width).toBe(2)
+    expect(pipeline.renderComposite([layer], 'preview').width).toBe(4)
+    expect(pipeline.renderCount).toBe(2)
+  })
+
+  it('keeps on-screen layers cached when memory runs over the limit', () => {
+    // Each 4 x 4 layer is 64 bytes, so five of them pass a 256-byte limit.
+    const big = photo(4, 4)
+    const layers = ['invert', 'contrast', 'gaussian-blur', 'edge-detect', 'vintage-halftone'].map((id) => ({
+      ...defaultLayer(id),
+      opacity: 0.5,
+    }))
+    // Fast stand-ins for the real effects, each under its own id.
+    const pipeline = new Pipeline(big, big, { lookup: (id) => ({ ...invertEffect, id }), cacheBytes: 256 })
+    pipeline.renderComposite(layers, 'preview')
+    expect(pipeline.renderCount).toBe(5)
+    expect(pipeline.cachedBytes).toBeGreaterThan(256)
+    // Nothing changed, so nothing renders again.
+    pipeline.renderComposite(layers, 'preview')
+    expect(pipeline.renderCount).toBe(5)
+    // Removing a layer lets the cache drop back under its limit.
+    pipeline.renderComposite(layers.slice(1), 'preview')
+    expect(pipeline.cachedBytes).toBeLessThanOrEqual(256)
   })
 })

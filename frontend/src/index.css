@@ -191,6 +191,7 @@ button.primary,
 }
 
 .stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -839,5 +840,178 @@ button.primary,
 
   .viewer {
     min-height: 60vh;
+  }
+}
+
+/* ---------- Rendering indicator and photo info ---------- */
+
+.render-status {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 0.85rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+.render-status .icon {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .render-status .icon {
+    animation: none;
+  }
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Preview size dialog ---------- */
+
+.preview-size-dialog {
+  width: min(620px, 94vw);
+  max-height: 92vh;
+}
+
+.preview-size-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.preview-size-photo {
+  margin: 0;
+}
+
+.preview-size-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Each option is an outlined section; the chosen one looks pressed in, like the radio grids. */
+.size-option {
+  position: relative;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.size-option:hover:not(.is-disabled) {
+  border-color: var(--muted);
+}
+
+.size-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.size-option:has(input:checked) {
+  background: var(--pressed);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35), inset 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.size-option:has(input:checked) .size-option-name {
+  font-weight: 700;
+}
+
+.size-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.size-option.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.size-option .control-header .icon {
+  color: var(--muted);
+}
+
+.size-option-tag {
+  margin-left: 0.5rem;
+  padding: 0 0.4em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.size-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0 0.7rem 0.6rem 2.2rem;
+}
+
+.size-option-description,
+.size-option-disabled {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.size-option-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.size-option-warning .icon {
+  margin-top: 0.1rem;
+}
+
+.remember-choice {
+  cursor: pointer;
+}
+
+.remember-choice input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .size-option .control-header {
+    flex-wrap: wrap;
+  }
+
+  .size-option .control-aside {
+    flex-basis: 100%;
+    padding-left: 1.5rem;
   }
 }

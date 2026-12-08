@@ -3,6 +3,7 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_USER_SETTINGS,
   parseUserSettings,
+  PREVIEW_SIZE_SETTING_CHOICES,
   relativeLuminance,
   resolveMode,
   textOn,
@@ -15,17 +16,33 @@ describe('parseUserSettings', () => {
   it('uses defaults when nothing is saved', () => {
     expect(parseUserSettings(null)).toEqual(DEFAULT_USER_SETTINGS)
   })
+  it('asks for a preview size by default, and keeps settings saved before it existed', () => {
+    expect(DEFAULT_USER_SETTINGS.previewSize).toBe('ask')
+    const old = JSON.stringify({ theme: 'light', accent: { light: '#112233', dark: '#ffffff' } })
+    expect(parseUserSettings(old).previewSize).toBe('ask')
+  })
+  it('offers Ask plus every preview size in User Settings', () => {
+    expect(PREVIEW_SIZE_SETTING_CHOICES.map((c) => c.value)).toEqual(['ask', 'fast', 'standard', 'detailed', 'high', 'full'])
+  })
   it('defaults to System, white accent in dark mode and black in light mode', () => {
     expect(DEFAULT_USER_SETTINGS.theme).toBe('system')
     expect(DEFAULT_ACCENT).toEqual({ dark: '#ffffff', light: '#000000' })
   })
   it('keeps valid saved values', () => {
-    const saved = JSON.stringify({ theme: 'dark', accent: { light: '#112233', dark: '#AABBCC' } })
-    expect(parseUserSettings(saved)).toEqual({ theme: 'dark', accent: { light: '#112233', dark: '#aabbcc' } })
+    const saved = JSON.stringify({ theme: 'dark', accent: { light: '#112233', dark: '#AABBCC' }, previewSize: 'high' })
+    expect(parseUserSettings(saved)).toEqual({
+      theme: 'dark',
+      accent: { light: '#112233', dark: '#aabbcc' },
+      previewSize: 'high',
+    })
   })
   it('replaces bad values one by one', () => {
-    const saved = JSON.stringify({ theme: 'purple', accent: { light: 'red', dark: '#123456' } })
-    expect(parseUserSettings(saved)).toEqual({ theme: 'system', accent: { light: '#000000', dark: '#123456' } })
+    const saved = JSON.stringify({ theme: 'purple', accent: { light: 'red', dark: '#123456' }, previewSize: 'huge' })
+    expect(parseUserSettings(saved)).toEqual({
+      theme: 'system',
+      accent: { light: '#000000', dark: '#123456' },
+      previewSize: 'ask',
+    })
   })
   it('survives broken JSON and wrong shapes', () => {
     expect(parseUserSettings('{not json')).toEqual(DEFAULT_USER_SETTINGS)

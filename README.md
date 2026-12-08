@@ -68,7 +68,11 @@ npm run build
 
 The `category` is free text, such as `'Blur'`, `'Color'` or `'Stylistic'`. The Add effect menu groups effects by it (ignoring case) and uses it as the section header, so a new category needs no other change.
 
-The effect's card in the Add effect menu, its layer controls, show/hide, opacity and blend mode, caching, preview and PNG export all come from the definition. For settings measured in pixels (blur radius, line width), multiply by `ctx.scale` so the downscaled preview matches the full-size export. `npm test` checks every registered effect's definition automatically.
+The effect's card in the Add effect menu, its layer controls, show/hide, opacity and blend mode, caching, preview and PNG export all come from the definition. For settings measured in pixels (blur radius, line width), multiply by `ctx.scale` (1 at full size) and never round the result, so every preview size matches the full-size export. `npm test` checks every registered effect's definition automatically.
+
+## Preview size
+
+When a photo larger than 1024 px opens, the app asks how big the live preview should be: Fast (720 px), Standard (1024 px, the default), Detailed (2048 px), High (4096 px) or Full resolution. Each choice shows its memory cost and any warning, and sizes the browser can't draw are disabled. "Remember my choice" saves it, and User settings > Photo preview changes it later. The Change link under the viewer switches size for the open photo and keeps its layers. Above Standard, slider changes show a quick Standard-size draft first, then the chosen size once you stop. Exports are always full size.
 
 ## Layout
 
@@ -80,8 +84,8 @@ backend/
 frontend/             Vite + React + TypeScript
   src/App.tsx         main page: left column (controls + layers), viewer, Add effect menu
   src/effects/        effect definitions, settings schema, registry
-  src/engine/         Web Worker, render pipeline, cache, blend modes
-  src/image/          file checks, decoding, sizing, downloads
+  src/engine/         Web Worker, render pipeline, preview scheduling, cache, blend modes
+  src/image/          file checks, decoding, preview sizes, canvas limits, downloads
   src/state/          layer settings as plain data (for presets later)
   src/layout/         sidebar split sizing and saved layout
   src/components/     React UI
