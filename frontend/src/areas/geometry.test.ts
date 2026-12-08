@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addArea,
+  areaNames,
   areaMaskKey,
   boundsFromCorners,
   emptyAreaMask,
@@ -111,5 +112,17 @@ describe('area geometry', () => {
     const b = { areas: [{ id: 'b', mode: 'include' as const, shape: box }], softness: 0 }
     expect(areaMaskKey(a)).toBe(areaMaskKey(b))
     expect(areaMaskKey(a)).not.toBe(areaMaskKey({ ...a, softness: 1 }))
+  })
+})
+
+describe('areaNames', () => {
+  it('numbers areas per shape in list order', () => {
+    const names = areaNames([
+      { id: 'a', mode: 'include', shape: box },
+      { id: 'b', mode: 'include', shape: ellipse },
+      { id: 'c', mode: 'exclude', shape: box },
+      { id: 'd', mode: 'include', shape: tri },
+    ])
+    expect([...names.values()]).toEqual(['Box 1', 'Circle 1', 'Box 2', 'Freeform 1'])
   })
 })

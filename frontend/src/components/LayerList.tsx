@@ -11,12 +11,13 @@ interface Props {
   onChange: (effectId: string, change: LayerChange) => void
   onMove: (effectId: string, direction: 'up' | 'down') => void
   onRemove: (effectId: string) => void
+  onOpenAreas: (effectId: string) => void
   onExportLayer: (effectId: string) => void
   exportDisabled: boolean
 }
 
 /** The added layers. Each row expands to show that layer's controls. */
-export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRemove, onExportLayer, exportDisabled }: Props) {
+export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRemove, onOpenAreas, onExportLayer, exportDisabled }: Props) {
   if (layers.length === 0) {
     return <p className="empty-note">No effects yet. Use Add effect to put one on your photo.</p>
   }
@@ -28,6 +29,7 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
         const index = layers.indexOf(layer)
         const open = openId === layer.effectId
         const bodyId = `layer-${effect.id}-body`
+        const areaCount = layer.mask.areas.length
         return (
           <li key={layer.effectId} className={`layer${open ? ' is-open' : ''}${layer.enabled ? '' : ' is-hidden'}`}>
             <div className="layer-row">
@@ -49,6 +51,20 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
               >
                 <Icon name="chevron" />
                 <span>{effect.name}</span>
+              </button>
+              <button
+                type="button"
+                className={`icon-button area-button${areaCount > 0 ? ' has-areas' : ''}`}
+                aria-label={areaCount > 0 ? `Areas of ${effect.name} (${areaCount})` : `Areas of ${effect.name}`}
+                title={areaCount > 0 ? `Areas (${areaCount})` : 'Areas: limit where this layer shows'}
+                onClick={() => onOpenAreas(layer.effectId)}
+              >
+                <Icon name="areas" />
+                {areaCount > 0 && (
+                  <span className="area-count" aria-hidden="true">
+                    {areaCount}
+                  </span>
+                )}
               </button>
               <button
                 type="button"

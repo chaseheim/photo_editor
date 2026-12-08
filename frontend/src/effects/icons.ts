@@ -15,6 +15,7 @@ export const SETTING_ICONS = [
   'crosshair',
   'droplet',
   'droplets',
+  'feather',
   'image',
   'layers',
   'move',
