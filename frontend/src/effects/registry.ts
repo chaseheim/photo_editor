@@ -1,3 +1,4 @@
+import { asciiArtEffect } from './asciiArt'
 import { contrastEffect } from './contrast'
 import { edgeDetectEffect } from './edgeDetect'
 import { gaussianBlurEffect } from './gaussianBlur'
@@ -9,7 +10,7 @@ import type { EffectDefinition } from './types'
  * Every effect the app offers, in the order they appear in the UI (and stack,
  * bottom to top). To add an effect, import it here and add it to this list.
  */
-export const EFFECTS: readonly EffectDefinition[] = [invertEffect, contrastEffect, gaussianBlurEffect, edgeDetectEffect, vintageHalftoneEffect]
+export const EFFECTS: readonly EffectDefinition[] = [invertEffect, contrastEffect, gaussianBlurEffect, edgeDetectEffect, vintageHalftoneEffect, asciiArtEffect]
 
 const byId = new Map(EFFECTS.map((e) => [e.id, e]))
 
