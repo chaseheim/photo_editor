@@ -35,7 +35,7 @@ describe('Pipeline', () => {
 
   it('skips disabled layers when compositing', () => {
     const pipeline = new Pipeline(photo(2, 2), photo(1, 1))
-    const off = defaultLayer('invert')
+    const off = { ...defaultLayer('invert'), enabled: false }
     const out = pipeline.renderComposite([off], 'preview')
     expect([...out.data]).toEqual([10, 20, 30, 255])
     expect(pipeline.renderCount).toBe(0)

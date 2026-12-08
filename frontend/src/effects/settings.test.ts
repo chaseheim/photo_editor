@@ -7,6 +7,7 @@ const sample: EffectDefinition = {
   id: 'sample',
   name: 'Sample',
   description: '',
+  category: 'Testing',
   settings: [
     { kind: 'range', key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.1, default: 0.5 },
     { kind: 'toggle', key: 'invert', label: 'Invert', default: false },
@@ -83,6 +84,7 @@ describe('validateEffectDefinition', () => {
     const bad: EffectDefinition = {
       ...sample,
       id: 'Bad Id',
+      category: '  ',
       settings: [
         { kind: 'range', key: 'x', label: 'X', min: 1, max: 0, step: 0, default: 5 },
         { kind: 'toggle', key: 'x', label: 'X', default: true },
@@ -90,6 +92,6 @@ describe('validateEffectDefinition', () => {
         { kind: 'color', key: 'c', label: 'C', default: 'blue' },
       ],
     }
-    expect(validateEffectDefinition(bad)).toHaveLength(8)
+    expect(validateEffectDefinition(bad)).toHaveLength(9)
   })
 })

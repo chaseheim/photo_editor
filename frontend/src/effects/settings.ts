@@ -52,6 +52,8 @@ export function settingsKey(effect: EffectDefinition, values: SettingsValues): s
 export function validateEffectDefinition(effect: EffectDefinition): string[] {
   const problems: string[] = []
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(effect.id)) problems.push(`invalid id "${effect.id}"`)
+  if (effect.name.trim() === '') problems.push('missing name')
+  if (effect.category.trim() === '') problems.push('missing category')
   const seen = new Set<string>()
   for (const def of effect.settings) {
     if (seen.has(def.key)) problems.push(`duplicate setting key "${def.key}"`)

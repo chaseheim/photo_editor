@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { EffectPanel } from './components/EffectPanel'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { AddEffectMenu } from './components/AddEffectMenu'
+import { ColumnResizer } from './components/ColumnResizer'
+import { Icon } from './components/Icon'
+import type { LayerChange } from './components/LayerControls'
+import { LayerList } from './components/LayerList'
 import { PhotoPicker } from './components/PhotoPicker'
 import { PreviewCanvas } from './components/PreviewCanvas'
+import { Sidebar } from './components/Sidebar'
 import { EFFECTS } from './effects/registry'
 import { EngineClient } from './engine/client'
 import type { PixelBuffer } from './engine/pixels'
@@ -10,7 +15,18 @@ import { decodeImage } from './image/decode'
 import { baseName, downloadBlob } from './image/download'
 import { fitWithin, PREVIEW_MAX_SIDE } from './image/sizing'
 import { checkFile } from './image/validateFile'
-import { initialProject, updateLayer, type LayerState, type ProjectState } from './state/project'
+import { columnWidth, MIN_COLUMN_PX, MIN_VIEWER_PX } from './layout/split'
+import { useSidebarLayout } from './layout/useSidebarLayout'
+import { useWindowWidth } from './layout/useWindowWidth'
+import {
+  addLayer,
+  hasLayer,
+  initialProject,
+  moveLayer,
+  removeLayer,
+  updateLayer,
+  type ProjectState,
+} from './state/project'
 
 interface Photo {
   name: string
@@ -25,6 +41,10 @@ function App() {
   const [project, setProject] = useState<ProjectState>(initialProject)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [openLayerId, setOpenLayerId] = useState<string | null>(null)
+  const [layout, setLayout] = useSidebarLayout()
+  const windowPx = useWindowWidth()
 
   useEffect(() => {
     const engine = new EngineClient(setPreview, setError)
@@ -80,69 +100,111 @@ function App() {
     [project],
   )
 
-  const changeLayer = (effectId: string, change: Partial<Omit<LayerState, 'effectId'>>) =>
-    setProject((p) => updateLayer(p, effectId, change))
+  const changeLayer = (effectId: string, change: LayerChange) => setProject((p) => updateLayer(p, effectId, change))
 
-  const anyEnabled = project.layers.some((l) => l.enabled)
+  const addEffect = (effectId: string) => {
+    setProject((p) => addLayer(p, effectId))
+    setOpenLayerId(effectId)
+    setLayout((l) => ({ ...l, layersOpen: true }))
+    setMenuOpen(false)
+  }
+
+  const removeEffect = (effectId: string) => {
+    setProject((p) => removeLayer(p, effectId))
+    setOpenLayerId((id) => (id === effectId ? null : id))
+  }
+
+  const anyVisible = project.layers.some((l) => l.enabled)
   const base = photo ? baseName(photo.name) : 'photo'
+  const exportDisabled = !photo || busy !== null
+  const sidebarPx = columnWidth(layout.columnFraction, windowPx)
+  const appStyle = { '--sidebar-width': `${sidebarPx}px` } as CSSProperties
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Photo Effects</h1>
-        <PhotoPicker onFile={openFile} disabled={busy !== null} />
-      </header>
+    <div className="app" style={appStyle}>
+      <aside className="sidebar">
+        <h1 className="app-title">Photo Effects</h1>
+        <Sidebar
+          layout={layout}
+          onLayoutChange={(change) => setLayout((l) => ({ ...l, ...change }))}
+          layerCount={project.layers.length}
+          controls={
+            <div className="tool-row">
+              <PhotoPicker onFile={openFile} disabled={busy !== null} />
+              <button
+                type="button"
+                className="tool-button"
+                title="Export the photo with all visible layers as a full-size PNG"
+                disabled={exportDisabled || !anyVisible}
+                onClick={() => exportPng({ kind: 'composite' }, `${base}-combined.png`)}
+              >
+                <Icon name="download" />
+                Export
+              </button>
+            </div>
+          }
+          layerActions={
+            <button type="button" className="add-effect-badge" onClick={() => setMenuOpen(true)}>
+              <Icon name="plus" />
+              Add effect
+            </button>
+          }
+          layers={
+            <LayerList
+              layers={project.layers}
+              openId={openLayerId}
+              onToggleOpen={(id) => setOpenLayerId((current) => (current === id ? null : id))}
+              onChange={changeLayer}
+              onMove={(id, direction) => setProject((p) => moveLayer(p, id, direction))}
+              onRemove={removeEffect}
+              onExportLayer={(id) => exportPng({ kind: 'layer', effectId: id }, `${base}-${id}.png`)}
+              exportDisabled={exportDisabled}
+            />
+          }
+        />
+      </aside>
 
-      {error && (
-        <p className="message error" role="alert">
-          {error}
-        </p>
-      )}
-      {busy && (
-        <p className="message" role="status">
-          {busy}
-        </p>
-      )}
+      <ColumnResizer
+        widthPx={sidebarPx}
+        minPx={MIN_COLUMN_PX}
+        maxPx={Math.max(MIN_COLUMN_PX, windowPx - MIN_VIEWER_PX)}
+        onResize={(px) => setLayout((l) => ({ ...l, columnFraction: columnWidth(px / windowPx, windowPx) / windowPx }))}
+      />
 
-      <div className="workspace">
-        <main className="stage">
+      <main className="viewer">
+        <div className="viewer-messages">
+          {error && (
+            <p className="message error" role="alert">
+              {error}
+            </p>
+          )}
+          {busy && (
+            <p className="message" role="status">
+              {busy}
+            </p>
+          )}
+        </div>
+        <div className="stage">
           {photo && preview ? (
-            <>
-              <PreviewCanvas pixels={preview} />
-              <p className="photo-info">
-                {photo.name}, {photo.width} × {photo.height}. Preview is scaled down; exports are full size.
-              </p>
-            </>
+            <PreviewCanvas pixels={preview} />
           ) : (
             <p className="empty">Choose a photo to start.</p>
           )}
-        </main>
+        </div>
+        {photo && (
+          <p className="photo-info">
+            {photo.name}, {photo.width} × {photo.height}. Preview is scaled down; exports are full size.
+          </p>
+        )}
+      </main>
 
-        <aside className="sidebar">
-          {EFFECTS.map((effect) => {
-            const layer = project.layers.find((l) => l.effectId === effect.id)
-            if (!layer) return null
-            return (
-              <EffectPanel
-                key={effect.id}
-                effect={effect}
-                layer={layer}
-                onChange={(change) => changeLayer(effect.id, change)}
-                exportDisabled={!photo || busy !== null}
-                onExportLayer={() => exportPng({ kind: 'layer', effectId: effect.id }, `${base}-${effect.id}.png`)}
-              />
-            )
-          })}
-          <button
-            type="button"
-            className="primary"
-            disabled={!photo || !anyEnabled || busy !== null}
-            onClick={() => exportPng({ kind: 'composite' }, `${base}-combined.png`)}
-          >
-            Export combined image (PNG)
-          </button>
-        </aside>
-      </div>
+      <AddEffectMenu
+        open={menuOpen}
+        effects={EFFECTS}
+        isAdded={(id) => hasLayer(project, id)}
+        onAdd={addEffect}
+        onClose={() => setMenuOpen(false)}
+      />
     </div>
   )
 }
