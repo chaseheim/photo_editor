@@ -33,7 +33,7 @@ function stepImage(width: number, height: number): PixelBuffer {
 }
 
 const settings = (over: Record<string, string | number | boolean>) => ({ ...defaultSettings(asciiArtEffect), ...over })
-const plain = { overlay: false, edges: false }
+const plain = { background: false, edges: false }
 const px = (img: PixelBuffer, x: number, y: number) => [...img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)]
 
 describe('ascii helpers', () => {
@@ -105,16 +105,20 @@ describe('ascii art effect', () => {
   })
 
   it('fills the background when enabled', () => {
-    const out = asciiArtEffect.render(solid(40, 24, [0, 0, 0, 255]), settings({ ...plain, background: true, backgroundColor: '#102030' }), { scale: 1 })
+    const out = asciiArtEffect.render(solid(40, 24, [0, 0, 0, 255]), settings({ ...plain, background: true, backgroundFill: 'solid', backgroundColor: '#102030' }), { scale: 1 })
     expect(px(out, 0, 0)).toEqual([16, 32, 48, 255])
   })
 
-  it('shows the original under the text at the overlay opacity', () => {
-    const out = asciiArtEffect.render(solid(40, 24, [0, 0, 255, 255]), settings({ edges: false, overlay: true, overlayOpacity: 50, brightness: -100 }), { scale: 1 })
-    const [r, g, b, a] = px(out, 0, 0)
-    expect([r, g, b]).toEqual([0, 0, 255])
-    expect(a).toBeGreaterThanOrEqual(127)
-    expect(a).toBeLessThanOrEqual(128)
+  it('shows the original under the text by default', () => {
+    const out = asciiArtEffect.render(solid(40, 24, [0, 0, 255, 255]), settings({ edges: false, brightness: -100 }), { scale: 1 })
+    expect(px(out, 0, 0)).toEqual([0, 0, 255, 255])
+  })
+
+  it('keeps everything but the text transparent without a background', () => {
+    const out = asciiArtEffect.render(solid(40, 24, [255, 255, 255, 255]), settings({ edges: false, background: false }), { scale: 1 })
+    expect(px(out, 3, 6)[3]).toBe(255)
+    // Between rows of glyphs.
+    expect(px(out, 3, 0)[3]).toBe(0)
   })
 
   it('inverts tones', () => {
@@ -125,7 +129,7 @@ describe('ascii art effect', () => {
   it('marks edges with line characters, and leaves the rest blank in Edges only', () => {
     // Text with tone off everywhere but the edge: a dim image with a step.
     const img = stepImage(60, 24)
-    const out = asciiArtEffect.render(img, settings({ overlay: false, edges: true, edgesOnly: true }), { scale: 1 })
+    const out = asciiArtEffect.render(img, settings({ background: false, edges: true, edgesOnly: true }), { scale: 1 })
     let inked = 0
     let farInk = 0
     for (let y = 0; y < out.height; y++) {
@@ -150,5 +154,16 @@ describe('ascii art effect', () => {
       return sum / (255 * img.width * img.height)
     }
     expect(Math.abs(share(full) - share(half))).toBeLessThan(0.08)
+  })
+
+  it('marks edges with 1 in Binary, so it uses only 1 and 0', () => {
+    const img = stepImage(60, 24)
+    const s = settings({ background: false, edges: true, edgesOnly: true, charset: 'binary', textColor: '#ffffff' })
+    const out = asciiArtEffect.render(img, s, { scale: 1 })
+    const ref = asciiArtEffect.render(img, { ...s, charset: 'simple' }, { scale: 1 })
+    // Same edge cells either way, drawn with a different character.
+    const inked = (o: PixelBuffer) => o.data.reduce((sum, v, i) => (i % 4 === 3 ? sum + v : sum), 0)
+    expect(inked(out)).toBeGreaterThan(0)
+    expect(inked(out)).not.toBe(inked(ref))
   })
 })

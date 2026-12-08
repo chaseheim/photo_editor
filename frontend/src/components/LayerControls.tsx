@@ -46,7 +46,7 @@ export function LayerControls({ effect, layer, onChange, onExportLayer, exportDi
       </ControlSection>
 
       {effect.settings
-        .filter((def) => isSettingVisible(def, layer.settings))
+        .filter((def) => isSettingVisible(def, layer.settings, effect.settings))
         .map((def) => (
           <SettingControl
             key={def.key}
