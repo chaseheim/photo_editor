@@ -265,11 +265,8 @@ function App() {
     setAreaSession(null)
   }
 
-  /** Drop the area being drawn or the changes to it, and go back to the Areas window. */
-  const discardArea = () => {
-    setAreasFor(areaSession?.effectId ?? null)
-    setAreaSession(null)
-  }
+  /** Drop the area being drawn or the changes to it. Only Confirm goes back to the Areas window. */
+  const discardArea = () => setAreaSession(null)
 
   const areasLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areasFor)
   const sessionLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areaSession?.effectId)
@@ -406,8 +403,8 @@ function App() {
           mask={areasLayer.mask}
           canDraw={photo !== null && preview !== null && busy === null}
           onClose={() => setAreasFor(null)}
-          onAdd={(kind, mode) => {
-            setAreaSession({ phase: 'draw', effectId: areasLayer.effectId, kind, mode })
+          onAdd={(kind) => {
+            setAreaSession({ phase: 'draw', effectId: areasLayer.effectId, kind, mode: 'include' })
             setAreasFor(null)
           }}
           onEdit={(areaId) => {
