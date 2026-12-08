@@ -2,7 +2,7 @@ import { createPixelBuffer } from '../engine/pixels'
 import { antialiasMask } from './ops/antialias'
 import { gaussianBlur } from './ops/blur'
 import { hexToRgb } from './ops/color'
-import { canny, dilate, luminance, normalizeMagnitude, sobel } from './ops/edges'
+import { canny, dilateToWidth, luminance, normalizeMagnitude, sobel } from './ops/edges'
 import type { EffectDefinition } from './types'
 
 export const edgeDetectEffect: EffectDefinition = {
@@ -122,9 +122,9 @@ export const edgeDetectEffect: EffectDefinition = {
       for (let p = 0; p < coverage.length; p++) coverage[p] = edges[p]
     }
 
-    // Thickness is a line width in full-resolution pixels; dilate by its half.
-    const radius = Math.round((Number(settings.thickness) * ctx.scale - 1) / 2)
-    coverage = dilate(coverage, width, height, radius)
+    // Thickness is a line width in full-resolution pixels. On the preview it
+    // is often a fraction of a pixel, so don't round it to whole pixels.
+    coverage = dilateToWidth(coverage, width, height, Number(settings.thickness) * ctx.scale)
     if (settings.algorithm !== 'sobel') {
       coverage = antialiasMask(coverage, width, height, Number(settings.antialias) / 100)
     }

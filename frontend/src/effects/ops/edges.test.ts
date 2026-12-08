@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPixelBuffer } from '../../engine/pixels'
-import { canny, dilate, luminance, normalizeMagnitude, sobel } from './edges'
+import { canny, dilate, dilateToWidth, luminance, normalizeMagnitude, sobel } from './edges'
 
 /** Single-channel image: dark left half, bright right half. */
 function step(width: number, height: number, split: number): Float32Array {
@@ -85,6 +85,43 @@ describe('dilate', () => {
   it('returns the input when r is below 1', () => {
     const v = new Float32Array(4)
     expect(dilate(v, 2, 2, 0)).toBe(v)
+  })
+})
+
+describe('dilateToWidth', () => {
+  /** A dot in the middle of a 1-pixel-high row, thickened to `lineWidth`. */
+  const row = (lineWidth: number) => {
+    const v = new Float32Array(9)
+    v[4] = 1
+    return [...dilateToWidth(v, 9, 1, lineWidth)].map((x) => Math.round(x * 100) / 100)
+  }
+
+  it('matches plain dilation for odd whole widths', () => {
+    expect(row(1)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0])
+    expect(row(3)).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0])
+  })
+
+  it('adds a partial ring for the leftover fraction', () => {
+    expect(row(2)).toEqual([0, 0, 0, 0.5, 1, 0.5, 0, 0, 0])
+    expect(row(1.5)).toEqual([0, 0, 0, 0.25, 1, 0.25, 0, 0, 0])
+    expect(row(4)).toEqual([0, 0, 0.5, 1, 1, 1, 0.5, 0, 0])
+  })
+
+  it('keeps one pixel for widths of a pixel or less', () => {
+    expect(row(0.3)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0])
+  })
+
+  it('sums to the requested width', () => {
+    for (const w of [1, 1.7, 2, 2.4, 5, 6.5]) {
+      expect(row(w).reduce((a, b) => a + b, 0)).toBeCloseTo(w, 1)
+    }
+  })
+
+  it('does not modify its input', () => {
+    const v = new Float32Array(5)
+    v[2] = 1
+    dilateToWidth(v, 5, 1, 2)
+    expect([...v]).toEqual([0, 0, 1, 0, 0])
   })
 })
 

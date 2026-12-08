@@ -44,6 +44,35 @@ describe('edge detect effect', () => {
     expect(lineColumns(render({ thickness: 3 }), 0)).toHaveLength(3)
   })
 
+  /** Total line brightness across the middle row of a wide step image. */
+  const lineWeight = (thickness: number, scale: number, antialias: number) => {
+    const out = edgeDetectEffect.render(
+      stepImage(64, 8),
+      { ...defaultSettings(edgeDetectEffect), preBlur: 0, thickness, antialias },
+      { scale },
+    )
+    let sum = 0
+    for (let x = 0; x < out.width; x++) sum += out.data[(4 * out.width + x) * 4]
+    return sum / 255
+  }
+
+  it('makes lines wider at every thickness step at full size, even widths included', () => {
+    for (const aa of [0, 50, 100]) {
+      for (let t = 2; t <= 20; t++) expect(lineWeight(t, 1, aa)).toBeGreaterThan(lineWeight(t - 1, 1, aa))
+    }
+  })
+
+  it('makes lines wider at every thickness step on a downscaled preview', () => {
+    // A 45 MP photo's preview: 1024 / 8256. Lines are at least a pixel wide,
+    // so steps change the preview from where they reach one preview pixel.
+    const scale = 1024 / 8256
+    for (const aa of [0, 50, 100]) {
+      for (let t = Math.ceil(1 / scale) + 1; t <= 20; t++) {
+        expect(lineWeight(t, scale, aa)).toBeGreaterThan(lineWeight(t - 1, scale, aa))
+      }
+    }
+  })
+
   it('uses the line color on a transparent background', () => {
     const out = render({ background: 'transparent', lineColor: '#ff0000' })
     const cols = lineColumns(out, 3)
