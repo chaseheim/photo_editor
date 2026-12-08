@@ -1,6 +1,6 @@
 import { isBlendMode, type BlendMode } from '../engine/blend'
 import { defaultSettings, sanitizeSettings } from '../effects/settings'
-import { EFFECTS, getEffect } from '../effects/registry'
+import { getEffect } from '../effects/registry'
 import type { SettingsValues } from '../effects/types'
 
 /**
@@ -8,7 +8,9 @@ import type { SettingsValues } from '../effects/types'
  * project can be saved as JSON for presets or shareable links later.
  */
 export interface LayerState {
+  /** Each effect can be on the photo at most once, so this also names the layer. */
   readonly effectId: string
+  /** Shown in the preview and composite. The eye button in the layer list. */
   readonly enabled: boolean
   /** 0..1 */
   readonly opacity: number
@@ -24,12 +26,39 @@ export interface ProjectState {
 export function defaultLayer(effectId: string): LayerState {
   const effect = getEffect(effectId)
   if (!effect) throw new Error(`Unknown effect "${effectId}"`)
-  return { effectId, enabled: false, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect) }
+  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect) }
 }
 
-/** One layer per registered effect, all switched off. */
+/** A new project has no layers; the user adds effects one at a time. */
 export function initialProject(): ProjectState {
-  return { layers: EFFECTS.map((e) => defaultLayer(e.id)) }
+  return { layers: [] }
+}
+
+export function hasLayer(project: ProjectState, effectId: string): boolean {
+  return project.layers.some((l) => l.effectId === effectId)
+}
+
+/** Put an effect on top of the stack. Does nothing if it is already added. */
+export function addLayer(project: ProjectState, effectId: string): ProjectState {
+  if (hasLayer(project, effectId)) return project
+  return { layers: [...project.layers, defaultLayer(effectId)] }
+}
+
+export function removeLayer(project: ProjectState, effectId: string): ProjectState {
+  return { layers: project.layers.filter((l) => l.effectId !== effectId) }
+}
+
+/**
+ * Move a layer one step towards the top (`up`, drawn later) or the bottom
+ * (`down`) of the stack. Does nothing at either end.
+ */
+export function moveLayer(project: ProjectState, effectId: string, direction: 'up' | 'down'): ProjectState {
+  const from = project.layers.findIndex((l) => l.effectId === effectId)
+  const to = direction === 'up' ? from + 1 : from - 1
+  if (from < 0 || to < 0 || to >= project.layers.length) return project
+  const layers = [...project.layers]
+  ;[layers[from], layers[to]] = [layers[to], layers[from]]
+  return { layers }
 }
 
 /**
@@ -46,11 +75,11 @@ export function sanitizeProject(raw: unknown): ProjectState {
     if (item === null || typeof item !== 'object') continue
     const r = item as Record<string, unknown>
     const effect = typeof r.effectId === 'string' ? getEffect(r.effectId) : undefined
-    if (!effect) continue
+    if (!effect || layers.some((l) => l.effectId === effect.id)) continue
     const opacity = typeof r.opacity === 'number' && Number.isFinite(r.opacity) ? r.opacity : 1
     layers.push({
       effectId: effect.id,
-      enabled: r.enabled === true,
+      enabled: r.enabled !== false,
       opacity: Math.min(1, Math.max(0, opacity)),
       blendMode: isBlendMode(r.blendMode) ? r.blendMode : 'normal',
       settings: sanitizeSettings(effect, r.settings),

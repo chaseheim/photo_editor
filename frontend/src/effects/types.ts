@@ -68,6 +68,13 @@ export interface EffectDefinition {
   readonly id: string
   readonly name: string
   readonly description: string
+  /**
+   * Free-text group shown as a section in the Add effect menu, such as
+   * "Blur", "Color" or "Stylistic". Effects with the same category (ignoring
+   * case and surrounding spaces) are listed together under it. There is no
+   * list of categories to update: a new value creates a new section.
+   */
+  readonly category: string
   readonly settings: readonly SettingDef[]
   /**
    * Turn the original photo into a new layer the same size as the input.

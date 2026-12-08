@@ -9,6 +9,7 @@ export const invertEffect: EffectDefinition = {
   id: 'invert',
   name: 'Invert',
   description: 'Inverts the colors of the photo. A placeholder to test the effect framework.',
+  category: 'Color',
   settings: [
     { kind: 'range', key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, default: 100, unit: '%' },
     { kind: 'toggle', key: 'keepLuminance', label: 'Invert brightness only', default: false },

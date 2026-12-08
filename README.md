@@ -63,10 +63,12 @@ npm run build
 
 ## Adding an effect
 
-1. Create `frontend/src/effects/<name>.ts` exporting an `EffectDefinition`: an id, a name, a list of settings (`range`, `toggle`, `select` or `color`, each with a default) and a `render(input, settings, ctx)` function that returns a new layer the same size as the input.
+1. Create `frontend/src/effects/<name>.ts` exporting an `EffectDefinition`: an id, a name, a `category`, a list of settings (`range`, `toggle`, `select` or `color`, each with a default) and a `render(input, settings, ctx)` function that returns a new layer the same size as the input.
 2. Add it to the `EFFECTS` list in `frontend/src/effects/registry.ts`.
 
-The settings panel, on/off toggle, opacity and blend mode, caching, preview and PNG export all come from the definition. For settings measured in pixels (blur radius, line width), multiply by `ctx.scale` so the downscaled preview matches the full-size export. `npm test` checks every registered effect's definition automatically.
+The `category` is free text, such as `'Blur'`, `'Color'` or `'Stylistic'`. The Add effect menu groups effects by it (ignoring case) and uses it as the section header, so a new category needs no other change.
+
+The effect's card in the Add effect menu, its layer controls, show/hide, opacity and blend mode, caching, preview and PNG export all come from the definition. For settings measured in pixels (blur radius, line width), multiply by `ctx.scale` so the downscaled preview matches the full-size export. `npm test` checks every registered effect's definition automatically.
 
 ## Layout
 
@@ -76,11 +78,12 @@ backend/
   tests/              pytest tests
   requirements*.txt
 frontend/             Vite + React + TypeScript
-  src/App.tsx         main page: photo picker, preview, effect panels, export
+  src/App.tsx         main page: left column (controls + layers), viewer, Add effect menu
   src/effects/        effect definitions, settings schema, registry
   src/engine/         Web Worker, render pipeline, cache, blend modes
   src/image/          file checks, decoding, sizing, downloads
   src/state/          layer settings as plain data (for presets later)
+  src/layout/         sidebar split sizing and saved layout
   src/components/     React UI
 setup.bat / start.bat / dev.bat
 ```
