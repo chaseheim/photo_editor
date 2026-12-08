@@ -40,7 +40,7 @@ export interface SidebarLayout {
 }
 
 export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayout = {
-  topPx: 260,
+  topPx: 120,
   controlsOpen: true,
   layersOpen: true,
   columnFraction: 1 / 3,

@@ -129,20 +129,25 @@ function App() {
           onLayoutChange={(change) => setLayout((l) => ({ ...l, ...change }))}
           layerCount={project.layers.length}
           controls={
-            <div className="controls">
+            <div className="tool-row">
               <PhotoPicker onFile={openFile} disabled={busy !== null} />
-              <button type="button" className="primary add-effect" onClick={() => setMenuOpen(true)}>
-                <Icon name="plus" />
-                Add effect
-              </button>
               <button
                 type="button"
+                className="tool-button"
+                title="Export the photo with all visible layers as a full-size PNG"
                 disabled={exportDisabled || !anyVisible}
                 onClick={() => exportPng({ kind: 'composite' }, `${base}-combined.png`)}
               >
-                Export combined image (PNG)
+                <Icon name="download" />
+                Export
               </button>
             </div>
+          }
+          layerActions={
+            <button type="button" className="add-effect-badge" onClick={() => setMenuOpen(true)}>
+              <Icon name="plus" />
+              Add effect
+            </button>
           }
           layers={
             <LayerList

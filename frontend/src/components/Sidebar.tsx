@@ -8,6 +8,8 @@ interface Props {
   controls: ReactNode
   layers: ReactNode
   layerCount: number
+  /** Header buttons for the Layers section, such as Add effect. */
+  layerActions?: ReactNode
 }
 
 const DIVIDER_PX = 8
@@ -17,7 +19,7 @@ const DIVIDER_PX = 8
  * open, the divider between them can be dragged (or moved with the arrow
  * keys) to share the height. Either section can be collapsed to its header.
  */
-export function Sidebar({ layout, onLayoutChange, controls, layers, layerCount }: Props) {
+export function Sidebar({ layout, onLayoutChange, controls, layers, layerCount, layerActions }: Props) {
   const splitRef = useRef<HTMLDivElement>(null)
   const [columnPx, setColumnPx] = useState(0)
   const drag = useRef<{ startY: number; startTop: number } | null>(null)
@@ -97,6 +99,7 @@ export function Sidebar({ layout, onLayoutChange, controls, layers, layerCount }
         title="Layers"
         className="section-layers"
         badge={layerCount}
+        actions={layerActions}
         open={layout.layersOpen}
         onToggle={() => onLayoutChange({ layersOpen: !layout.layersOpen })}
       >
