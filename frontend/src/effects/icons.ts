@@ -30,6 +30,8 @@ export const SETTING_ICONS = [
   'scan-line',
   'shapes',
   'sparkles',
+  'square-dashed',
+  'square-plus',
   'spline',
   'sun',
   'sun-dim',

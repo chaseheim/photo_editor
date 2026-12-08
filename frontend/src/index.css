@@ -1092,15 +1092,6 @@ button.primary,
   border: 1px solid var(--border);
   border-radius: 999px;
   flex: none;
-}
-
-.area-mode.is-include {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.area-mode.is-exclude {
   background: var(--panel);
   color: var(--fg);
 }
@@ -1118,18 +1109,8 @@ button.primary,
   white-space: nowrap;
 }
 
-.area-add {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.area-add h3 {
-  margin: 0;
-  font-size: 0.95rem;
+.area-note {
+  margin: 0.5rem 0 0;
 }
 
 .area-shapes {

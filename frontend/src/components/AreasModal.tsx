@@ -1,14 +1,7 @@
-import { useState } from 'react'
-import { areaNames, MAX_AREAS, MAX_SOFTNESS, SHAPE_NAMES, type AreaMask, type AreaMode, type AreaShapeKind } from '../areas/geometry'
+import { areaNames, MAX_AREAS, MAX_SOFTNESS, SHAPE_NAMES, type AreaMask, type AreaShapeKind } from '../areas/geometry'
 import { ControlSection, Slider } from './ControlSection'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
-import { RadioGroup } from './RadioGroup'
-
-const MODE_OPTIONS = [
-  { value: 'include', label: 'Include', hint: 'The effect shows inside this area.' },
-  { value: 'exclude', label: 'Exclude', hint: 'The effect is cut away inside this area.' },
-] as const satisfies readonly { value: AreaMode; label: string; hint: string }[]
 
 const SHAPES: readonly AreaShapeKind[] = ['box', 'ellipse', 'freeform']
 
@@ -26,7 +19,8 @@ interface Props {
   /** Drawing needs a photo on screen. */
   canDraw: boolean
   onClose: () => void
-  onAdd: (shape: AreaShapeKind, mode: AreaMode) => void
+  /** Start drawing a new area. It starts as Include; the drawing toolbar can switch it. */
+  onAdd: (shape: AreaShapeKind) => void
   onEdit: (areaId: string) => void
   onDelete: (areaId: string) => void
   onSoftnessChange: (softness: number) => void
@@ -37,7 +31,6 @@ interface Props {
  * happen on the photo itself, so picking a shape or Edit closes this window.
  */
 export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onEdit, onDelete, onSoftnessChange }: Props) {
-  const [mode, setMode] = useState<AreaMode>('include')
   const names = areaNames(mask.areas)
   const full = mask.areas.length >= MAX_AREAS
   const drawNote = !canDraw ? 'Open a photo to draw areas.' : full ? `A layer can have up to ${MAX_AREAS} areas.` : null
@@ -52,48 +45,24 @@ export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onE
       </header>
 
       <div className="menu-body areas-body">
-        {mask.areas.length === 0 ? (
-          <p className="empty-note">No areas yet, so the effect covers the whole photo.</p>
-        ) : (
-          <ul className="area-list" aria-label="Areas">
-            {mask.areas.map((area) => {
-              const name = names.get(area.id) ?? SHAPE_NAMES[area.shape.kind]
-              const include = area.mode === 'include'
-              return (
-                <li key={area.id} className="area-item">
-                  <span
-                    className={`area-mode ${include ? 'is-include' : 'is-exclude'}`}
-                    title={include ? 'Include: the effect shows here' : 'Exclude: the effect is cut away here'}
-                  >
-                    <Icon name={include ? 'plus' : 'minus'} />
-                    <span className="visually-hidden">{include ? 'Include' : 'Exclude'}</span>
-                  </span>
-                  <Icon name={area.shape.kind} />
-                  <span className="area-name">{name}</span>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Move or resize ${name}`}
-                    title="Move or resize"
-                    disabled={!canDraw}
-                    onClick={() => onEdit(area.id)}
-                  >
-                    <Icon name="edit" />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button danger"
-                    aria-label={`Delete ${name}`}
-                    title="Delete area"
-                    onClick={() => onDelete(area.id)}
-                  >
-                    <Icon name="trash" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <ControlSection icon="square-plus" label="Add area" labelId="areas-add-label">
+          <div className="area-shapes" role="group" aria-labelledby="areas-add-label">
+            {SHAPES.map((shape) => (
+              <button
+                key={shape}
+                type="button"
+                className="tool-button"
+                title={SHAPE_HINTS[shape]}
+                disabled={drawNote !== null}
+                onClick={() => onAdd(shape)}
+              >
+                <Icon name={shape} />
+                {SHAPE_NAMES[shape]}
+              </button>
+            ))}
+          </div>
+          {drawNote && <p className="empty-note area-note">{drawNote}</p>}
+        </ControlSection>
 
         {mask.areas.length > 0 && (
           <ControlSection
@@ -113,26 +82,50 @@ export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onE
           </ControlSection>
         )}
 
-        <section className="area-add" aria-labelledby="areas-add-title">
-          <h3 id="areas-add-title">Add area</h3>
-          <RadioGroup<AreaMode> name="areas-mode" label="Include or exclude" options={MODE_OPTIONS} value={mode} onChange={setMode} />
-          <div className="area-shapes">
-            {SHAPES.map((shape) => (
-              <button
-                key={shape}
-                type="button"
-                className="tool-button"
-                title={SHAPE_HINTS[shape]}
-                disabled={drawNote !== null}
-                onClick={() => onAdd(shape, mode)}
-              >
-                <Icon name={shape} />
-                {SHAPE_NAMES[shape]}
-              </button>
-            ))}
-          </div>
-          {drawNote && <p className="empty-note">{drawNote}</p>}
-        </section>
+        <ControlSection icon="square-dashed" label="Areas" labelId="areas-list-label" aside={mask.areas.length}>
+          {mask.areas.length === 0 ? (
+            <p className="empty-note">No areas yet, so the effect covers the whole photo.</p>
+          ) : (
+            <ul className="area-list" aria-labelledby="areas-list-label">
+              {mask.areas.map((area) => {
+                const name = names.get(area.id) ?? SHAPE_NAMES[area.shape.kind]
+                const include = area.mode === 'include'
+                return (
+                  <li key={area.id} className="area-item">
+                    <span
+                      className="area-mode"
+                      title={include ? 'Include: the effect shows here' : 'Exclude: the effect is cut away here'}
+                    >
+                      <Icon name={include ? 'plus' : 'minus'} />
+                      <span className="visually-hidden">{include ? 'Include' : 'Exclude'}</span>
+                    </span>
+                    <Icon name={area.shape.kind} />
+                    <span className="area-name">{name}</span>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Move or resize ${name}`}
+                      title="Move or resize"
+                      disabled={!canDraw}
+                      onClick={() => onEdit(area.id)}
+                    >
+                      <Icon name="edit" />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button danger"
+                      aria-label={`Delete ${name}`}
+                      title="Delete area"
+                      onClick={() => onDelete(area.id)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </ControlSection>
       </div>
     </Modal>
   )

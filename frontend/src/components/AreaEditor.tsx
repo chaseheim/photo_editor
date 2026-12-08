@@ -59,7 +59,10 @@ interface Props {
   others: readonly Area[]
   onChange: (session: AreaSession) => void
   onConfirm: () => void
-  /** Delete a new area, or cancel changes to an existing one. */
+  /**
+   * Delete a new area, or cancel changes to an existing one. Also called when
+   * the user clicks anywhere outside the photo and the area's toolbar.
+   */
   onDiscard: () => void
 }
 
@@ -139,8 +142,21 @@ export function AreaEditor({ session, aspect, others, onChange, onConfirm, onDis
         keys.current.onConfirm()
       }
     }
+    // A click on anything else (the sidebar, a menu, another button) drops an
+    // unconfirmed area, and the click still does what it was meant to.
+    const onOutside = (e: PointerEvent) => {
+      const root = boxRef.current
+      if (root && e.target instanceof Node && !root.contains(e.target)) {
+        drag.current = null
+        keys.current.onDiscard()
+      }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onOutside, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onOutside, true)
+    }
   }, [])
 
   const rect = containRect(box.width, box.height, aspect)
