@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createPixelBuffer, type PixelBuffer } from '../engine/pixels'
-import { edgeDetectEffect, hexToRgb } from './edgeDetect'
+import { edgeDetectEffect } from './edgeDetect'
+import { hexToRgb } from './ops/color'
 import { defaultSettings } from './settings'
 
 /** Black left half, white right half. */
