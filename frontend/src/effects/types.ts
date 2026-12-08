@@ -1,4 +1,5 @@
 import type { PixelBuffer } from '../engine/pixels'
+import type { SettingIcon } from './icons'
 
 /** A value a setting can hold. Kept to JSON-friendly primitives for presets. */
 export type SettingValue = number | boolean | string
@@ -16,7 +17,10 @@ export interface VisibleWhen {
 /** Fields every kind of setting shares. */
 interface SettingBase {
   readonly key: string
+  /** Short name shown in the setting's section header. */
   readonly label: string
+  /** Icon shown before the label in the section header. */
+  readonly icon: SettingIcon
   readonly visibleWhen?: VisibleWhen
 }
 
@@ -41,9 +45,19 @@ export interface ToggleSetting extends SettingBase {
   readonly default: boolean
 }
 
+/** One choice of a select setting. */
+export interface SelectOption {
+  readonly value: string
+  /** Short button text, one or two words. */
+  readonly label: string
+  /** Longer explanation, shown as a tooltip. */
+  readonly hint?: string
+}
+
+/** One of a few choices, shown as a grid of radio buttons. */
 export interface SelectSetting extends SettingBase {
   readonly kind: 'select'
-  readonly options: readonly { readonly value: string; readonly label: string }[]
+  readonly options: readonly SelectOption[]
   readonly default: string
 }
 

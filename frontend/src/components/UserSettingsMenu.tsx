@@ -38,7 +38,7 @@ export function UserSettingsMenu({ open, onClose, settings, onChange, mode }: Pr
           <h3 id="user-setting-theme">Theme</h3>
           <RadioGroup<ThemeChoice>
             name="user-setting-theme"
-            label="Theme"
+            labelledBy="user-setting-theme"
             options={THEME_CHOICES}
             value={settings.theme}
             onChange={(theme) => onChange({ ...settings, theme })}

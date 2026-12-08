@@ -16,19 +16,19 @@ const sample: EffectDefinition = {
   description: '',
   category: 'Testing',
   settings: [
-    { kind: 'range', key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.1, default: 0.5 },
-    { kind: 'toggle', key: 'invert', label: 'Invert', default: false },
+    { kind: 'range', key: 'strength', label: 'Strength', icon: 'sun', min: 0, max: 1, step: 0.1, default: 0.5 },
+    { kind: 'toggle', key: 'invert', label: 'Invert', icon: 'sun', default: false },
     {
       kind: 'select',
       key: 'algo',
-      label: 'Algorithm',
+      label: 'Algorithm', icon: 'sun',
       options: [
         { value: 'a', label: 'A' },
         { value: 'b', label: 'B' },
       ],
       default: 'a',
     },
-    { kind: 'color', key: 'color', label: 'Color', default: '#ffffff' },
+    { kind: 'color', key: 'color', label: 'Color', icon: 'sun', default: '#ffffff' },
   ],
   render: (input) => createPixelBuffer(input.width, input.height),
 }
@@ -93,13 +93,21 @@ describe('validateEffectDefinition', () => {
       id: 'Bad Id',
       category: '  ',
       settings: [
-        { kind: 'range', key: 'x', label: 'X', min: 1, max: 0, step: 0, default: 5 },
-        { kind: 'toggle', key: 'x', label: 'X', default: true },
-        { kind: 'select', key: 's', label: 'S', options: [], default: 'q' },
-        { kind: 'color', key: 'c', label: 'C', default: 'blue' },
+        { kind: 'range', key: 'x', label: 'X', icon: 'sun', min: 1, max: 0, step: 0, default: 5 },
+        { kind: 'toggle', key: 'x', label: 'X', icon: 'sun', default: true },
+        { kind: 'select', key: 's', label: 'S', icon: 'sun', options: [], default: 'q' },
+        { kind: 'color', key: 'c', label: 'C', icon: 'sun', default: 'blue' },
       ],
     }
     expect(validateEffectDefinition(bad)).toHaveLength(9)
+  })
+
+  it('requires a known icon on every setting', () => {
+    const noIcon = {
+      ...sample,
+      settings: [{ kind: 'toggle', key: 't', label: 'T', icon: 'not-an-icon', default: false }],
+    } as unknown as EffectDefinition
+    expect(validateEffectDefinition(noIcon)).toEqual(['t: unknown icon "not-an-icon"'])
   })
 })
 
@@ -122,8 +130,8 @@ describe('validateEffectDefinition visibleWhen', () => {
     const bad: EffectDefinition = {
       ...sample,
       settings: [
-        { kind: 'toggle', key: 'x', label: 'X', default: false, visibleWhen: { key: 'nope', equals: true } },
-        { kind: 'toggle', key: 'y', label: 'Y', default: false, visibleWhen: { key: 'y', equals: true } },
+        { kind: 'toggle', key: 'x', label: 'X', icon: 'sun', default: false, visibleWhen: { key: 'nope', equals: true } },
+        { kind: 'toggle', key: 'y', label: 'Y', icon: 'sun', default: false, visibleWhen: { key: 'y', equals: true } },
       ],
     }
     expect(validateEffectDefinition(bad)).toEqual([

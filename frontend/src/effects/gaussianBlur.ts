@@ -11,6 +11,7 @@ export const gaussianBlurEffect: EffectDefinition = {
       kind: 'range',
       key: 'radius',
       label: 'Radius',
+      icon: 'circle-dot',
       min: 0,
       max: 100,
       step: 0.5,
