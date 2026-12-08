@@ -1,4 +1,5 @@
 import { createPixelBuffer } from '../engine/pixels'
+import { antialiasMask } from './ops/antialias'
 import { gaussianBlur } from './ops/blur'
 import { hexToRgb } from './ops/color'
 import { canny, dilate, luminance, normalizeMagnitude, sobel } from './ops/edges'
@@ -65,6 +66,20 @@ export const edgeDetectEffect: EffectDefinition = {
       unit: 'px',
       scalesWithImage: true,
     },
+    {
+      // Measured in output pixels, not scaled: jaggies are a per-pixel effect,
+      // so the preview and the export each get the same smoothing.
+      kind: 'range',
+      key: 'antialias',
+      label: 'Anti-aliasing',
+      min: 0,
+      max: 100,
+      step: 5,
+      default: 50,
+      unit: '%',
+      // Sobel lines are already soft; the helper is for hard masks.
+      visibleWhen: { key: 'algorithm', equals: 'canny' },
+    },
     { kind: 'color', key: 'lineColor', label: 'Line color', default: '#ffffff' },
     {
       kind: 'select',
@@ -103,6 +118,9 @@ export const edgeDetectEffect: EffectDefinition = {
     // Thickness is a line width in full-resolution pixels; dilate by its half.
     const radius = Math.round((Number(settings.thickness) * ctx.scale - 1) / 2)
     coverage = dilate(coverage, width, height, radius)
+    if (settings.algorithm !== 'sobel') {
+      coverage = antialiasMask(coverage, width, height, Number(settings.antialias) / 100)
+    }
 
     const [lr, lg, lb] = hexToRgb(String(settings.lineColor))
     const transparent = settings.background === 'transparent'
