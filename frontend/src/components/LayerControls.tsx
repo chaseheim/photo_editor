@@ -1,5 +1,5 @@
 import { BLEND_MODE_LABELS, BLEND_MODES, isBlendMode } from '../engine/blend'
-import { defaultSettings, sanitizeValue } from '../effects/settings'
+import { defaultSettings, isSettingVisible, sanitizeValue } from '../effects/settings'
 import type { EffectDefinition } from '../effects/types'
 import type { LayerState } from '../state/project'
 import { SettingControl } from './SettingControl'
@@ -51,15 +51,17 @@ export function LayerControls({ effect, layer, onChange, onExportLayer, exportDi
         </select>
       </div>
 
-      {effect.settings.map((def) => (
-        <SettingControl
-          key={def.key}
-          def={def}
-          idPrefix={idPrefix}
-          value={layer.settings[def.key] ?? def.default}
-          onChange={(value) => onChange({ settings: { ...layer.settings, [def.key]: sanitizeValue(def, value) } })}
-        />
-      ))}
+      {effect.settings
+        .filter((def) => isSettingVisible(def, layer.settings))
+        .map((def) => (
+          <SettingControl
+            key={def.key}
+            def={def}
+            idPrefix={idPrefix}
+            value={layer.settings[def.key] ?? def.default}
+            onChange={(value) => onChange({ settings: { ...layer.settings, [def.key]: sanitizeValue(def, value) } })}
+          />
+        ))}
 
       <div className="layer-actions">
         <button type="button" onClick={() => onChange({ settings: defaultSettings(effect) })}>

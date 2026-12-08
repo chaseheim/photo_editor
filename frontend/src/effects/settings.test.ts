@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSettings, sanitizeSettings, sanitizeValue, settingsKey, validateEffectDefinition } from './settings'
+import {
+  defaultSettings,
+  isSettingVisible,
+  sanitizeSettings,
+  sanitizeValue,
+  settingsKey,
+  validateEffectDefinition,
+} from './settings'
 import type { EffectDefinition } from './types'
 import { createPixelBuffer } from '../engine/pixels'
 
@@ -93,5 +100,35 @@ describe('validateEffectDefinition', () => {
       ],
     }
     expect(validateEffectDefinition(bad)).toHaveLength(9)
+  })
+})
+
+describe('isSettingVisible', () => {
+  const always = sample.settings[0]
+  const onlyB = { ...always, visibleWhen: { key: 'algo', equals: 'b' } }
+  const aOrB = { ...always, visibleWhen: { key: 'algo', equals: ['a', 'b'] } }
+  it('shows settings without a condition', () => {
+    expect(isSettingVisible(always, { algo: 'a' })).toBe(true)
+  })
+  it('matches one value or a list of values', () => {
+    expect(isSettingVisible(onlyB, { algo: 'a' })).toBe(false)
+    expect(isSettingVisible(onlyB, { algo: 'b' })).toBe(true)
+    expect(isSettingVisible(aOrB, { algo: 'a' })).toBe(true)
+  })
+})
+
+describe('validateEffectDefinition visibleWhen', () => {
+  it('flags conditions on unknown or self keys', () => {
+    const bad: EffectDefinition = {
+      ...sample,
+      settings: [
+        { kind: 'toggle', key: 'x', label: 'X', default: false, visibleWhen: { key: 'nope', equals: true } },
+        { kind: 'toggle', key: 'y', label: 'Y', default: false, visibleWhen: { key: 'y', equals: true } },
+      ],
+    }
+    expect(validateEffectDefinition(bad)).toEqual([
+      'x: visibleWhen points at unknown setting "nope"',
+      'y: visibleWhen points at itself',
+    ])
   })
 })

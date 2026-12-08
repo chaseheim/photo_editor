@@ -43,6 +43,14 @@ export function sanitizeSettings(effect: EffectDefinition, raw: unknown): Settin
   return values
 }
 
+/** Whether a setting's control should be shown for the current values. */
+export function isSettingVisible(def: SettingDef, values: SettingsValues): boolean {
+  if (!def.visibleWhen) return true
+  const { key, equals } = def.visibleWhen
+  const current = values[key]
+  return Array.isArray(equals) ? equals.includes(current) : equals === current
+}
+
 /** A stable string for a settings object, used as a cache key. */
 export function settingsKey(effect: EffectDefinition, values: SettingsValues): string {
   return JSON.stringify(effect.settings.map((def) => values[def.key]))
@@ -66,6 +74,13 @@ export function validateEffectDefinition(effect: EffectDefinition): string[] {
     if (def.kind === 'select') {
       if (def.options.length === 0) problems.push(`${def.key}: no options`)
       if (!def.options.some((o) => o.value === def.default)) problems.push(`${def.key}: default is not an option`)
+    }
+    if (def.visibleWhen) {
+      const target = def.visibleWhen.key
+      if (target === def.key) problems.push(`${def.key}: visibleWhen points at itself`)
+      else if (!effect.settings.some((other) => other.key === target)) {
+        problems.push(`${def.key}: visibleWhen points at unknown setting "${target}"`)
+      }
     }
     if (def.kind === 'color' && !HEX_COLOR.test(def.default)) problems.push(`${def.key}: default is not #rrggbb`)
   }

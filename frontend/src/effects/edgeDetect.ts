@@ -1,0 +1,133 @@
+import { createPixelBuffer } from '../engine/pixels'
+import { gaussianBlur } from './ops/blur'
+import { canny, dilate, luminance, normalizeMagnitude, sobel } from './ops/edges'
+import type { EffectDefinition } from './types'
+
+/** Parse #rrggbb into [r, g, b]. Settings are sanitized, so the format holds. */
+export function hexToRgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+export const edgeDetectEffect: EffectDefinition = {
+  id: 'edge-detect',
+  name: 'Edge Detect',
+  description: 'Traces the outlines in the photo as lines.',
+  category: 'stylistic',
+  settings: [
+    {
+      kind: 'select',
+      key: 'algorithm',
+      label: 'Algorithm',
+      options: [
+        { value: 'canny', label: 'Canny (clean, thin lines)' },
+        { value: 'sobel', label: 'Sobel (soft, shaded lines)' },
+      ],
+      default: 'canny',
+    },
+    {
+      kind: 'range',
+      key: 'preBlur',
+      label: 'Pre-blur',
+      min: 0,
+      max: 10,
+      step: 0.5,
+      default: 1.5,
+      unit: 'px',
+      scalesWithImage: true,
+    },
+    {
+      kind: 'range',
+      key: 'strength',
+      label: 'Strength',
+      min: 0,
+      max: 400,
+      step: 5,
+      default: 100,
+      unit: '%',
+      visibleWhen: { key: 'algorithm', equals: 'sobel' },
+    },
+    { kind: 'range', key: 'low', label: 'Low threshold', min: 0, max: 100, step: 1, default: 10, unit: '%' },
+    {
+      kind: 'range',
+      key: 'high',
+      label: 'High threshold',
+      min: 0,
+      max: 100,
+      step: 1,
+      default: 30,
+      unit: '%',
+      visibleWhen: { key: 'algorithm', equals: 'canny' },
+    },
+    {
+      kind: 'range',
+      key: 'thickness',
+      label: 'Line thickness',
+      min: 1,
+      max: 20,
+      step: 1,
+      default: 1,
+      unit: 'px',
+      scalesWithImage: true,
+    },
+    { kind: 'color', key: 'lineColor', label: 'Line color', default: '#ffffff' },
+    {
+      kind: 'select',
+      key: 'background',
+      label: 'Background',
+      options: [
+        { value: 'black', label: 'Black' },
+        { value: 'transparent', label: 'Transparent' },
+      ],
+      default: 'black',
+    },
+    { kind: 'toggle', key: 'invert', label: 'Invert', default: false },
+  ],
+  render(input, settings, ctx) {
+    const { width, height } = input
+    const blurred = gaussianBlur(input, Number(settings.preBlur) * ctx.scale)
+    const grad = sobel(luminance(blurred), width, height)
+    // Thresholds are relative to this photo's strong edges, not absolute.
+    normalizeMagnitude(grad.magnitude)
+    const low = Number(settings.low) / 100
+
+    // Line coverage per pixel, 0 (no line) to 1 (full line).
+    let coverage: Float32Array = new Float32Array(width * height)
+    if (settings.algorithm === 'sobel') {
+      const gain = Number(settings.strength) / 100
+      const span = Math.max(1e-6, 1 - low)
+      for (let p = 0; p < coverage.length; p++) {
+        coverage[p] = Math.min(1, Math.max(0, (grad.magnitude[p] * gain - low) / span))
+      }
+    } else {
+      const high = Math.max(low, Number(settings.high) / 100)
+      const edges = canny(grad, width, height, low, high)
+      for (let p = 0; p < coverage.length; p++) coverage[p] = edges[p]
+    }
+
+    // Thickness is a line width in full-resolution pixels; dilate by its half.
+    const radius = Math.round((Number(settings.thickness) * ctx.scale - 1) / 2)
+    coverage = dilate(coverage, width, height, radius)
+
+    const [lr, lg, lb] = hexToRgb(String(settings.lineColor))
+    const transparent = settings.background === 'transparent'
+    const invert = settings.invert === true
+    const out = createPixelBuffer(width, height)
+    const dst = out.data
+    for (let p = 0, i = 0; p < coverage.length; p++, i += 4) {
+      const c = invert ? 1 - coverage[p] : coverage[p]
+      if (transparent) {
+        dst[i] = lr
+        dst[i + 1] = lg
+        dst[i + 2] = lb
+        dst[i + 3] = c * 255
+      } else {
+        dst[i] = lr * c
+        dst[i + 1] = lg * c
+        dst[i + 2] = lb * c
+        dst[i + 3] = 255
+      }
+    }
+    return out
+  },
+}
