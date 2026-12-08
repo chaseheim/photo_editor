@@ -36,18 +36,27 @@ export function blendChannel(mode: BlendMode, b: number, l: number): number {
 
 /**
  * Blend `layer` onto `base` in place. The layer's own alpha times `opacity`
- * (0..1) decides how much of the blended color replaces the base.
+ * (0..1) decides how much of the blended color replaces the base. An optional
+ * `mask` (one 0..1 value per pixel, such as from renderAreaMask) limits where
+ * the layer shows.
  */
-export function blendInto(base: PixelBuffer, layer: PixelBuffer, mode: BlendMode, opacity: number): void {
+export function blendInto(
+  base: PixelBuffer,
+  layer: PixelBuffer,
+  mode: BlendMode,
+  opacity: number,
+  mask?: Float32Array | null,
+): void {
   if (base.width !== layer.width || base.height !== layer.height) {
     throw new RangeError('Layer and base must be the same size')
   }
+  if (mask && mask.length !== base.width * base.height) throw new RangeError('Mask and base must be the same size')
   const o = Math.min(1, Math.max(0, opacity))
   if (o === 0) return
   const bd = base.data
   const ld = layer.data
   for (let i = 0; i < bd.length; i += 4) {
-    const a = (ld[i + 3] / 255) * o
+    const a = (ld[i + 3] / 255) * o * (mask ? mask[i >> 2] : 1)
     if (a === 0) continue
     for (let c = 0; c < 3; c++) {
       const b = bd[i + c]
@@ -61,11 +70,25 @@ export interface BlendStep {
   readonly layer: PixelBuffer
   readonly mode: BlendMode
   readonly opacity: number
+  /** Where the layer shows, one 0..1 value per pixel. Null or missing shows it everywhere. */
+  readonly mask?: Float32Array | null
 }
 
 /** The photo with every layer blended on, bottom to top. `photo` is untouched. */
 export function composite(photo: PixelBuffer, steps: readonly BlendStep[]): PixelBuffer {
   const out = clonePixelBuffer(photo)
-  for (const step of steps) blendInto(out, step.layer, step.mode, step.opacity)
+  for (const step of steps) blendInto(out, step.layer, step.mode, step.opacity, step.mask)
+  return out
+}
+
+/**
+ * A copy of `layer` with its alpha multiplied by `mask`, so a layer exported
+ * on its own is cut to its areas just as it is in the composite.
+ */
+export function maskLayer(layer: PixelBuffer, mask: Float32Array): PixelBuffer {
+  if (mask.length !== layer.width * layer.height) throw new RangeError('Mask and layer must be the same size')
+  const out = clonePixelBuffer(layer)
+  const d = out.data
+  for (let p = 0, i = 3; p < mask.length; p++, i += 4) d[i] = d[i] * mask[p]
   return out
 }

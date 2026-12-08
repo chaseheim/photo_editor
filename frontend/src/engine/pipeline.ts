@@ -1,11 +1,13 @@
+import { areaMaskKey, hasAreas, type AreaMask } from '../areas/geometry'
+import { renderAreaMask } from '../areas/mask'
 import { settingsKey } from '../effects/settings'
 import { checkStop } from '../effects/ops/stop'
 import { requireEffect } from '../effects/registry'
 import type { EffectDefinition } from '../effects/types'
 import type { LayerState } from '../state/project'
-import { composite, type BlendStep } from './blend'
+import { composite, maskLayer, type BlendStep } from './blend'
 import { LruCache } from './cache'
-import type { PixelBuffer } from './pixels'
+import { clonePixelBuffer, type PixelBuffer } from './pixels'
 
 /**
  * Which copy of the photo to render from: `draft` is the quick copy used
@@ -19,6 +21,9 @@ const QUALITIES: readonly Quality[] = ['full', 'preview', 'draft']
 /** Most layer results kept, and their most total memory, beyond the layers on screen. */
 const CACHE_MAX_ENTRIES = 64
 export const CACHE_MAX_BYTES = 256 * 1024 * 1024
+/** Area masks are cheap to redraw, so only a few are kept. */
+const MASK_CACHE_MAX_ENTRIES = 16
+const MASK_CACHE_MAX_BYTES = 128 * 1024 * 1024
 
 export interface PipelineOptions {
   /** Smaller copy for quick drafts. Defaults to the preview. */
@@ -46,8 +51,16 @@ export class Pipeline {
   private readonly cache: LruCache<PixelBuffer>
   /** Layers in the last picture shown at each on-screen quality. Kept in the cache whatever its limits. */
   private readonly onScreen = new Map<Quality, string[]>()
+  /** Area masks, kept apart from layers: changing an area never re-renders an effect. */
+  private readonly maskCache = new LruCache<Float32Array>({
+    maxEntries: MASK_CACHE_MAX_ENTRIES,
+    maxWeight: MASK_CACHE_MAX_BYTES,
+    weigh: (m) => m.byteLength,
+  })
   /** Counts effect renders, so tests can check the cache is used. */
   renderCount = 0
+  /** Counts area mask renders. */
+  maskRenderCount = 0
 
   private readonly lookup: (id: string) => EffectDefinition
 
@@ -94,6 +107,31 @@ export class Pipeline {
     return output
   }
 
+  /** The layer's area mask at this quality, or null when it has no areas. */
+  renderMask(mask: AreaMask, quality: Quality): Float32Array | null {
+    if (!hasAreas(mask)) return null
+    const key = `${this.sourceKey[quality]}|${areaMaskKey(mask)}`
+    const cached = this.maskCache.get(key)
+    if (cached) return cached
+    checkStop()
+    const input = this.sources[quality]
+    const out = renderAreaMask(mask, input.width, input.height, input.width / this.sources.full.width)
+    if (!out) return null
+    this.maskRenderCount++
+    this.maskCache.set(key, out)
+    return out
+  }
+
+  /**
+   * One layer on its own as it shows in the composite: cut to its areas.
+   * Returns a buffer the caller may keep or hand off: never the cached one.
+   */
+  renderLayerForExport(layer: LayerState, quality: Quality): PixelBuffer {
+    const pixels = this.renderLayer(layer, quality)
+    const mask = this.renderMask(layer.mask, quality)
+    return mask ? maskLayer(pixels, mask) : clonePixelBuffer(pixels)
+  }
+
   /** The photo with every enabled layer blended on, bottom to top. */
   renderComposite(layers: readonly LayerState[], quality: Quality): PixelBuffer {
     const visible = layers.filter((l) => l.enabled && l.opacity > 0)
@@ -110,6 +148,7 @@ export class Pipeline {
       layer: this.renderLayer(l, quality),
       mode: l.blendMode,
       opacity: l.opacity,
+      mask: this.renderMask(l.mask, quality),
     }))
     checkStop()
     return composite(this.sources[quality], steps)

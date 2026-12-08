@@ -1,3 +1,4 @@
+import { emptyAreaMask, sanitizeAreaMask, type AreaMask } from '../areas/geometry'
 import { isBlendMode, type BlendMode } from '../engine/blend'
 import { defaultSettings, sanitizeSettings } from '../effects/settings'
 import { getEffect } from '../effects/registry'
@@ -16,6 +17,8 @@ export interface LayerState {
   readonly opacity: number
   readonly blendMode: BlendMode
   readonly settings: SettingsValues
+  /** Where on the photo the layer shows. No areas means everywhere. */
+  readonly mask: AreaMask
 }
 
 export interface ProjectState {
@@ -26,7 +29,7 @@ export interface ProjectState {
 export function defaultLayer(effectId: string): LayerState {
   const effect = getEffect(effectId)
   if (!effect) throw new Error(`Unknown effect "${effectId}"`)
-  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect) }
+  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect), mask: emptyAreaMask() }
 }
 
 /** A new project has no layers; the user adds effects one at a time. */
@@ -83,6 +86,7 @@ export function sanitizeProject(raw: unknown): ProjectState {
       opacity: Math.min(1, Math.max(0, opacity)),
       blendMode: isBlendMode(r.blendMode) ? r.blendMode : 'normal',
       settings: sanitizeSettings(effect, r.settings),
+      mask: sanitizeAreaMask(r.mask),
     })
   }
   return { layers }

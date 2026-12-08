@@ -5,7 +5,7 @@
  */
 import { isRenderStopped, runStoppable } from '../effects/ops/stop'
 import { Pipeline } from './pipeline'
-import { clonePixelBuffer, type PixelBuffer } from './pixels'
+import type { PixelBuffer } from './pixels'
 import type { Size, WorkerRequest, WorkerResponse } from './protocol'
 
 interface WorkerScope {
@@ -70,8 +70,8 @@ async function handle(req: WorkerRequest): Promise<void> {
       if (target.kind === 'composite') return active.renderComposite(req.layers, req.quality)
       const layer = req.layers.find((l) => l.effectId === target.effectId)
       if (!layer) throw new Error(`No layer for effect "${target.effectId}".`)
-      // Copy: the cached buffer must stay usable after we hand this one off.
-      return clonePixelBuffer(active.renderLayer(layer, req.quality))
+      // A copy cut to the layer's areas: the cached buffer must stay usable after we hand this one off.
+      return active.renderLayerForExport(layer, req.quality)
     })
   } catch (err) {
     if (!isRenderStopped(err)) throw err
