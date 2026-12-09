@@ -52,8 +52,21 @@ export const chromaticAberrationEffect: EffectDefinition = {
         { value: 'radial', label: 'Radial', hint: 'Grows from a protected center toward the corners' },
         { value: 'horizontal', label: 'Horizontal' },
         { value: 'vertical', label: 'Vertical' },
+        { value: 'directional', label: 'Directional', hint: 'Shifts along any angle, like Chroma Shift' },
       ],
       default: 'radial',
+    },
+    {
+      kind: 'range',
+      key: 'direction',
+      label: 'Direction',
+      icon: 'compass',
+      min: 0,
+      max: 360,
+      step: 1,
+      default: 0,
+      unit: '°',
+      visibleWhen: { key: 'mode', equals: 'directional' },
     },
     {
       kind: 'range',
@@ -131,6 +144,10 @@ export const chromaticAberrationEffect: EffectDefinition = {
       field = { kind: 'uniform', dx: half, dy: 0 }
     } else if (settings.mode === 'vertical') {
       field = { kind: 'uniform', dx: 0, dy: half }
+    } else if (settings.mode === 'directional') {
+      // Same convention as Chroma Shift: 0° points right, angles turn counter-clockwise.
+      const angle = (Number(settings.direction) * Math.PI) / 180
+      field = { kind: 'uniform', dx: Math.cos(angle) * half, dy: -Math.sin(angle) * half }
     } else {
       const taper = new EllipseTaper(width, height, Number(settings.protect) / 100, Number(settings.falloff) / 100)
       field = { kind: 'radial', shift: half, taper }

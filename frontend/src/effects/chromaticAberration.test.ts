@@ -25,7 +25,24 @@ describe('Chromatic Aberration', () => {
     expect(px(out, 0, 0)).not.toEqual(px(img, 0, 0))
   })
 
-  it.each(['horizontal', 'vertical'])('%s mode shifts the center too', (mode) => {
+  it('directional mode follows the angle like Chroma Shift', () => {
+    // A white dot on black: at 90° with Red / Blue, red moves up and blue down.
+    const img = createPixelBuffer(21, 21)
+    for (let i = 0; i < img.data.length; i += 4) img.data[i + 3] = 255
+    img.data.set([255, 255, 255, 255], (10 * 21 + 10) * 4)
+    const out = chromaticAberrationEffect.render(img, { ...base, mode: 'directional', direction: 90, fringe: 'red-blue', strength: 6 }, { scale: 1 })
+    expect(px(out, 10, 7)).toEqual([255, 0, 0, 255])
+    expect(px(out, 10, 13)).toEqual([0, 0, 255, 255])
+  })
+
+  it('shows Direction only in directional mode', () => {
+    const defs = chromaticAberrationEffect.settings
+    const def = defs.find((d) => d.key === 'direction')!
+    expect(isSettingVisible(def, { ...base, mode: 'directional' }, defs)).toBe(true)
+    expect(isSettingVisible(def, { ...base, mode: 'radial' }, defs)).toBe(false)
+  })
+
+  it.each(['horizontal', 'vertical', 'directional'])('%s mode shifts the center too', (mode) => {
     const img = noise(40, 40)
     const out = chromaticAberrationEffect.render(img, { ...base, mode, strength: 6 }, { scale: 1 })
     expect(px(out, 20, 20)).not.toEqual(px(img, 20, 20))
