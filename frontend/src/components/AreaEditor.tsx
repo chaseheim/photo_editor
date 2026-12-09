@@ -24,7 +24,9 @@ import {
   type AreaShapeKind,
   type Point,
 } from '../areas/geometry'
+import type { MaskTarget } from '../state/project'
 import { Icon } from './Icon'
+import type { ModeHints } from './maskText'
 import { RadioGroup } from './RadioGroup'
 
 /**
@@ -32,13 +34,20 @@ import { RadioGroup } from './RadioGroup'
  * (just drawn, or an existing one being moved or resized) before confirming.
  */
 export type AreaSession =
-  | { readonly phase: 'draw'; readonly effectId: string; readonly kind: AreaShapeKind; readonly mode: AreaMode }
-  | { readonly phase: 'adjust'; readonly effectId: string; readonly area: Area; readonly isNew: boolean }
-
-const MODE_OPTIONS = [
-  { value: 'include', label: 'Include', hint: 'The effect shows inside this area.' },
-  { value: 'exclude', label: 'Exclude', hint: 'The effect is cut away inside this area.' },
-] as const satisfies readonly { value: AreaMode; label: string; hint: string }[]
+  | {
+      readonly phase: 'draw'
+      readonly effectId: string
+      readonly target: MaskTarget
+      readonly kind: AreaShapeKind
+      readonly mode: AreaMode
+    }
+  | {
+      readonly phase: 'adjust'
+      readonly effectId: string
+      readonly target: MaskTarget
+      readonly area: Area
+      readonly isNew: boolean
+    }
 
 const DRAW_HINTS: Readonly<Record<AreaShapeKind, string>> = {
   box: 'Drag on the photo to draw a box. Hold Shift for a square. Esc cancels.',
@@ -57,6 +66,8 @@ interface Props {
   aspect: number
   /** The layer's other areas, outlined for reference. */
   others: readonly Area[]
+  /** What Include and Exclude mean for the mask being edited. */
+  modeHints: ModeHints
   onChange: (session: AreaSession) => void
   onConfirm: () => void
   /**
@@ -108,7 +119,7 @@ function ShapeOutline({ shape, rect, className }: { shape: AreaShape; rect: Scre
  * as the preview canvas draws it (scaled to fit), and works in photo
  * fractions so areas land in the same place at every size.
  */
-export function AreaEditor({ session, aspect, others, onChange, onConfirm, onDiscard }: Props) {
+export function AreaEditor({ session, aspect, others, modeHints, onChange, onConfirm, onDiscard }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const [box, setBox] = useState({ width: 0, height: 0 })
@@ -227,6 +238,7 @@ export function AreaEditor({ session, aspect, others, onChange, onConfirm, onDis
     onChange({
       phase: 'adjust',
       effectId: session.effectId,
+      target: session.target,
       isNew: true,
       area: { id: newAreaId(), mode: session.mode, shape },
     })
@@ -312,7 +324,10 @@ export function AreaEditor({ session, aspect, others, onChange, onConfirm, onDis
           <RadioGroup<AreaMode>
             name="area-editor-mode"
             label="Include or exclude"
-            options={MODE_OPTIONS}
+            options={[
+              { value: 'include', label: 'Include', hint: modeHints.include },
+              { value: 'exclude', label: 'Exclude', hint: modeHints.exclude },
+            ]}
             value={session.area.mode}
             onChange={(m) => onChange({ ...session, area: { ...session.area, mode: m } })}
           />

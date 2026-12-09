@@ -1,5 +1,5 @@
 import { requireEffect } from '../effects/registry'
-import type { LayerState } from '../state/project'
+import type { LayerState, MaskTarget } from '../state/project'
 import { Icon } from './Icon'
 import { LayerControls, type LayerChange } from './LayerControls'
 
@@ -11,7 +11,7 @@ interface Props {
   onChange: (effectId: string, change: LayerChange) => void
   onMove: (effectId: string, direction: 'up' | 'down') => void
   onRemove: (effectId: string) => void
-  onOpenAreas: (effectId: string) => void
+  onOpenAreas: (effectId: string, target: MaskTarget) => void
   onExportLayer: (effectId: string) => void
   exportDisabled: boolean
 }
@@ -30,6 +30,8 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
         const open = openId === layer.effectId
         const bodyId = `layer-${effect.id}-body`
         const areaCount = layer.mask.areas.length
+        const source = effect.sourceMask
+        const sourceCount = layer.sourceMask.areas.length
         return (
           <li key={layer.effectId} className={`layer${open ? ' is-open' : ''}${layer.enabled ? '' : ' is-hidden'}`}>
             <div className="layer-row">
@@ -57,7 +59,7 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
                 className={`icon-button area-button${areaCount > 0 ? ' has-areas' : ''}`}
                 aria-label={areaCount > 0 ? `Areas of ${effect.name} (${areaCount})` : `Areas of ${effect.name}`}
                 title={areaCount > 0 ? `Areas (${areaCount})` : 'Areas: limit where this layer shows'}
-                onClick={() => onOpenAreas(layer.effectId)}
+                onClick={() => onOpenAreas(layer.effectId, 'mask')}
               >
                 <Icon name="areas" />
                 {areaCount > 0 && (
@@ -66,6 +68,24 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
                   </span>
                 )}
               </button>
+              {source && (
+                <button
+                  type="button"
+                  className={`icon-button area-button${sourceCount > 0 ? ' has-areas' : ''}`}
+                  aria-label={
+                    sourceCount > 0 ? `${source.label} of ${effect.name} (${sourceCount})` : `${source.label} of ${effect.name}`
+                  }
+                  title={sourceCount > 0 ? `${source.label} (${sourceCount})` : `${source.label}: ${source.hint}`}
+                  onClick={() => onOpenAreas(layer.effectId, 'sourceMask')}
+                >
+                  <Icon name="source" />
+                  {sourceCount > 0 && (
+                    <span className="area-count" aria-hidden="true">
+                      {sourceCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 className="icon-button"

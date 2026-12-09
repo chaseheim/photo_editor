@@ -9,6 +9,7 @@ const ids = (p: ProjectState) => p.layers.map((l) => l.effectId)
 describe('project state', () => {
   it('gives new layers no areas, so they cover the whole photo', () => {
     expect(defaultLayer('invert').mask).toEqual({ areas: [], softness: 0 })
+    expect(defaultLayer('invert').sourceMask).toEqual({ areas: [], softness: 0 })
   })
 
   it('starts with no layers', () => {
@@ -58,6 +59,12 @@ describe('project state', () => {
       { ...defaultLayer('invert'), opacity: 1, settings: { ...defaultLayer('invert').settings, amount: 100 } },
     ])
     expect(sanitizeProject('garbage')).toEqual({ layers: [] })
+  })
+
+  it('drops source areas saved for an effect that does not use them', () => {
+    const sourceMask = { areas: [{ id: 'a', mode: 'include', shape: { kind: 'box', x: 0, y: 0, width: 0.5, height: 1 } }], softness: 0 }
+    const repaired = sanitizeProject({ layers: [{ effectId: 'invert', sourceMask }] })
+    expect(repaired.layers[0].sourceMask).toEqual({ areas: [], softness: 0 })
   })
 
   it('updates only the named layer', () => {

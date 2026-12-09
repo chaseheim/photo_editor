@@ -159,4 +159,58 @@ describe('Pipeline', () => {
       expect(pipeline.renderLayerForExport(defaultLayer('invert'), 'full')).not.toBe(pipeline.renderLayer(layer, 'full'))
     })
   })
+
+  describe('source areas', () => {
+    const leftHalf: AreaMask = {
+      areas: [{ id: 'a', mode: 'include', shape: { kind: 'box', x: 0, y: 0, width: 0.5, height: 1 } }],
+      softness: 0,
+    }
+    /** Records the source mask each render gets. */
+    function spyEffect(declares: boolean) {
+      const seen: (number[] | null)[] = []
+      const effect: EffectDefinition = {
+        ...invertEffect,
+        sourceMask: declares
+          ? { label: 'Source', hint: 'h', emptyNote: 'e', includeHint: 'i', excludeHint: 'x' }
+          : undefined,
+        render(input, settings, ctx) {
+          seen.push(ctx.sourceMask ? [...ctx.sourceMask] : null)
+          return invertEffect.render(input, settings, ctx)
+        },
+      }
+      return { effect, seen }
+    }
+
+    it('hands the source areas to effects that use them, at each quality', () => {
+      const { effect, seen } = spyEffect(true)
+      const pipeline = new Pipeline(photo(4, 1), photo(2, 1), { lookup: () => effect })
+      const layer = { ...defaultLayer('invert'), sourceMask: leftHalf }
+      pipeline.renderLayer(layer, 'full')
+      pipeline.renderLayer(layer, 'preview')
+      pipeline.renderLayer(defaultLayer('invert'), 'preview')
+      expect(seen).toEqual([[1, 1, 0, 0], [1, 0], null])
+    })
+
+    it('re-renders the effect when its source areas change, but not for its other areas', () => {
+      const { effect } = spyEffect(true)
+      const pipeline = new Pipeline(photo(4, 1), photo(2, 1), { lookup: () => effect })
+      const layer = defaultLayer('invert')
+      pipeline.renderLayer(layer, 'preview')
+      pipeline.renderLayer({ ...layer, sourceMask: leftHalf }, 'preview')
+      expect(pipeline.renderCount).toBe(2)
+      pipeline.renderLayer({ ...layer, sourceMask: leftHalf, mask: leftHalf }, 'preview')
+      pipeline.renderLayer(layer, 'preview')
+      expect(pipeline.renderCount).toBe(2)
+    })
+
+    it('ignores source areas for effects that do not use them', () => {
+      const { effect, seen } = spyEffect(false)
+      const pipeline = new Pipeline(photo(4, 1), photo(2, 1), { lookup: () => effect })
+      const layer = defaultLayer('invert')
+      pipeline.renderLayer(layer, 'preview')
+      pipeline.renderLayer({ ...layer, sourceMask: leftHalf }, 'preview')
+      expect(seen).toEqual([null])
+      expect(pipeline.maskRenderCount).toBe(0)
+    })
+  })
 })

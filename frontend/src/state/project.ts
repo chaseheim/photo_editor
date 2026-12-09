@@ -19,7 +19,15 @@ export interface LayerState {
   readonly settings: SettingsValues
   /** Where on the photo the layer shows. No areas means everywhere. */
   readonly mask: AreaMask
+  /**
+   * Where the effect takes its material from, for effects that declare a
+   * source mask (ignored by the rest). No areas means the whole photo.
+   */
+  readonly sourceMask: AreaMask
 }
+
+/** Which of a layer's two area masks: where it shows, or where its effect takes material from. */
+export type MaskTarget = 'mask' | 'sourceMask'
 
 export interface ProjectState {
   /** Bottom to top. */
@@ -29,7 +37,7 @@ export interface ProjectState {
 export function defaultLayer(effectId: string): LayerState {
   const effect = getEffect(effectId)
   if (!effect) throw new Error(`Unknown effect "${effectId}"`)
-  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect), mask: emptyAreaMask() }
+  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect), mask: emptyAreaMask(), sourceMask: emptyAreaMask() }
 }
 
 /** A new project has no layers; the user adds effects one at a time. */
@@ -87,6 +95,7 @@ export function sanitizeProject(raw: unknown): ProjectState {
       blendMode: isBlendMode(r.blendMode) ? r.blendMode : 'normal',
       settings: sanitizeSettings(effect, r.settings),
       mask: sanitizeAreaMask(r.mask),
+      sourceMask: effect.sourceMask ? sanitizeAreaMask(r.sourceMask) : emptyAreaMask(),
     })
   }
   return { layers }
