@@ -79,6 +79,29 @@ export interface RenderContext {
    * settings by this so the preview matches the export.
    */
   readonly scale: number
+  /**
+   * Where the effect may take material from, for effects that declare
+   * `sourceMask`: one coverage value (0..1) per pixel of the input, row by
+   * row. Absent when the layer has no source areas, meaning the whole photo.
+   */
+  readonly sourceMask?: Float32Array
+}
+
+/**
+ * Text for an effect's source mask: a second set of areas on the layer that
+ * says where the effect takes its material from, rather than where the layer
+ * shows. Only effects that declare one offer it in the UI.
+ */
+export interface SourceMaskInfo {
+  /** Button and window title, such as "Slice source". */
+  readonly label: string
+  /** Tooltip for the layer's source button when no areas are drawn. */
+  readonly hint: string
+  /** Shown in the window while there are no areas. */
+  readonly emptyNote: string
+  /** What Include and Exclude mean for this effect, shown as tooltips. */
+  readonly includeHint: string
+  readonly excludeHint: string
 }
 
 /**
@@ -99,6 +122,8 @@ export interface EffectDefinition {
    */
   readonly category: string
   readonly settings: readonly SettingDef[]
+  /** Set by effects that take material from part of the photo. See SourceMaskInfo. */
+  readonly sourceMask?: SourceMaskInfo
   /**
    * Turn the original photo into a new layer the same size as the input.
    * Must not modify `input`. Transparent pixels in the output let the photo

@@ -51,7 +51,10 @@ export class Pipeline {
   private readonly cache: LruCache<PixelBuffer>
   /** Layers in the last picture shown at each on-screen quality. Kept in the cache whatever its limits. */
   private readonly onScreen = new Map<Quality, string[]>()
-  /** Area masks, kept apart from layers: changing an area never re-renders an effect. */
+  /**
+   * Area masks, kept apart from layers: changing a layer's areas never
+   * re-renders its effect (changing its source areas does).
+   */
   private readonly maskCache = new LruCache<Float32Array>({
     maxEntries: MASK_CACHE_MAX_ENTRIES,
     maxWeight: MASK_CACHE_MAX_BYTES,
@@ -86,7 +89,9 @@ export class Pipeline {
   }
 
   private cacheKey(effect: EffectDefinition, layer: LayerState, quality: Quality): string {
-    return `${this.sourceKey[quality]}|${effect.id}|${settingsKey(effect, layer.settings)}`
+    const key = `${this.sourceKey[quality]}|${effect.id}|${settingsKey(effect, layer.settings)}`
+    // Unlike the layer's areas, its source areas change what the effect draws.
+    return effect.sourceMask && hasAreas(layer.sourceMask) ? `${key}|src:${areaMaskKey(layer.sourceMask)}` : key
   }
 
   /** One effect's layer on its own, from the cache when possible. */
@@ -98,7 +103,8 @@ export class Pipeline {
     checkStop()
     const input = this.sources[quality]
     const scale = input.width / this.sources.full.width
-    const output = effect.render(input, layer.settings, { scale })
+    const sourceMask = effect.sourceMask ? this.renderMask(layer.sourceMask, quality) : null
+    const output = effect.render(input, layer.settings, sourceMask ? { scale, sourceMask } : { scale })
     if (output.width !== input.width || output.height !== input.height) {
       throw new Error(`Effect "${effect.id}" returned a layer of the wrong size`)
     }
@@ -107,7 +113,7 @@ export class Pipeline {
     return output
   }
 
-  /** The layer's area mask at this quality, or null when it has no areas. */
+  /** An area mask (a layer's areas or its source areas) at this quality, or null when it has no areas. */
   renderMask(mask: AreaMask, quality: Quality): Float32Array | null {
     if (!hasAreas(mask)) return null
     const key = `${this.sourceKey[quality]}|${areaMaskKey(mask)}`

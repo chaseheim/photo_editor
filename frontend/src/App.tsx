@@ -7,6 +7,7 @@ import { ColumnResizer } from './components/ColumnResizer'
 import { Icon } from './components/Icon'
 import type { LayerChange } from './components/LayerControls'
 import { LayerList } from './components/LayerList'
+import { maskText } from './components/maskText'
 import { PhotoPicker } from './components/PhotoPicker'
 import { PreviewCanvas } from './components/PreviewCanvas'
 import { PreviewSizeDialog } from './components/PreviewSizeDialog'
@@ -41,6 +42,7 @@ import {
   removeLayer,
   updateLayer,
   type LayerState,
+  type MaskTarget,
   type ProjectState,
 } from './state/project'
 import { useUserSettings } from './userSettings/useUserSettings'
@@ -56,6 +58,12 @@ interface Photo {
 }
 
 /** A decoded photo waiting for the user to pick a preview size. */
+/** One of a layer's area masks: where it shows, or where its effect takes material from. */
+interface MaskRef {
+  readonly effectId: string
+  readonly target: MaskTarget
+}
+
 interface SizeQuestion {
   file: File
   bitmap: ImageBitmap
@@ -91,8 +99,8 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sizeQuestion, setSizeQuestion] = useState<SizeQuestion | null>(null)
   const [showRendering, setShowRendering] = useState(false)
-  /** The layer whose Areas window is open. */
-  const [areasFor, setAreasFor] = useState<string | null>(null)
+  /** The layer mask whose Areas window is open. */
+  const [areasFor, setAreasFor] = useState<MaskRef | null>(null)
   /** Drawing or adjusting an area on the photo. */
   const [areaSession, setAreaSession] = useState<AreaSession | null>(null)
   /** The open photo's file, kept so it can be reopened at another preview size. */
@@ -119,9 +127,9 @@ function App() {
   // While an area is being adjusted, the preview shows it as if it were confirmed.
   const previewLayers = useMemo(() => {
     if (areaSession?.phase !== 'adjust') return project.layers
-    const { effectId, area, isNew } = areaSession
+    const { effectId, target, area, isNew } = areaSession
     return project.layers.map((l) =>
-      l.effectId === effectId ? { ...l, mask: isNew ? addArea(l.mask, area) : replaceArea(l.mask, area) } : l,
+      l.effectId === effectId ? { ...l, [target]: isNew ? addArea(l[target], area) : replaceArea(l[target], area) } : l,
     )
   }, [project, areaSession])
 
@@ -245,30 +253,30 @@ function App() {
   const removeEffect = (effectId: string) => {
     setProject((p) => removeLayer(p, effectId))
     setOpenLayerId((id) => (id === effectId ? null : id))
-    setAreasFor((id) => (id === effectId ? null : id))
+    setAreasFor((ref) => (ref?.effectId === effectId ? null : ref))
     setAreaSession((s) => (s?.effectId === effectId ? null : s))
   }
 
-  const changeMask = (effectId: string, change: (mask: AreaMask) => AreaMask) =>
+  const changeMask = ({ effectId, target }: MaskRef, change: (mask: AreaMask) => AreaMask) =>
     setProject((p) => {
       const layer = p.layers.find((l) => l.effectId === effectId)
-      return layer ? updateLayer(p, effectId, { mask: change(layer.mask) }) : p
+      return layer ? updateLayer(p, effectId, { [target]: change(layer[target]) }) : p
     })
 
   /** Save the area being adjusted and go back to the Areas window. */
   const confirmArea = () => {
     if (areaSession?.phase === 'adjust') {
       const { area, isNew } = areaSession
-      changeMask(areaSession.effectId, (m) => (isNew ? addArea(m, area) : replaceArea(m, area)))
+      changeMask(areaSession, (m) => (isNew ? addArea(m, area) : replaceArea(m, area)))
     }
-    setAreasFor(areaSession?.effectId ?? null)
+    setAreasFor(areaSession ? { effectId: areaSession.effectId, target: areaSession.target } : null)
     setAreaSession(null)
   }
 
   /** Drop the area being drawn or the changes to it. Only Confirm goes back to the Areas window. */
   const discardArea = () => setAreaSession(null)
 
-  const areasLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areasFor)
+  const areasLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areasFor?.effectId)
   const sessionLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areaSession?.effectId)
 
   const anyVisible = project.layers.some((l) => l.enabled)
@@ -325,9 +333,9 @@ function App() {
               onChange={changeLayer}
               onMove={(id, direction) => setProject((p) => moveLayer(p, id, direction))}
               onRemove={removeEffect}
-              onOpenAreas={(id) => {
+              onOpenAreas={(effectId, target) => {
                 setAreaSession(null)
-                setAreasFor(id)
+                setAreasFor({ effectId, target })
               }}
               onExportLayer={(id) => exportPng({ kind: 'layer', effectId: id }, `${base}-${id}.png`)}
               exportDisabled={exportDisabled}
@@ -366,7 +374,10 @@ function App() {
             <AreaEditor
               session={areaSession}
               aspect={photo.width / photo.height}
-              others={sessionLayer.mask.areas.filter((a) => areaSession.phase === 'draw' || a.id !== areaSession.area.id)}
+              others={sessionLayer[areaSession.target].areas.filter(
+                (a) => areaSession.phase === 'draw' || a.id !== areaSession.area.id,
+              )}
+              modeHints={maskText(areaSession.effectId, areaSession.target).modeHints}
               onChange={setAreaSession}
               onConfirm={confirmArea}
               onDiscard={discardArea}
@@ -396,25 +407,26 @@ function App() {
         )}
       </main>
 
-      {areasLayer && (
+      {areasFor && areasLayer && (
         <AreasModal
           open={areaSession === null}
           layerName={requireEffect(areasLayer.effectId).name}
-          mask={areasLayer.mask}
+          {...maskText(areasFor.effectId, areasFor.target)}
+          mask={areasLayer[areasFor.target]}
           canDraw={photo !== null && preview !== null && busy === null}
           onClose={() => setAreasFor(null)}
           onAdd={(kind) => {
-            setAreaSession({ phase: 'draw', effectId: areasLayer.effectId, kind, mode: 'include' })
+            setAreaSession({ phase: 'draw', ...areasFor, kind, mode: 'include' })
             setAreasFor(null)
           }}
           onEdit={(areaId) => {
-            const area = areasLayer.mask.areas.find((a) => a.id === areaId)
+            const area = areasLayer[areasFor.target].areas.find((a) => a.id === areaId)
             if (!area) return
-            setAreaSession({ phase: 'adjust', effectId: areasLayer.effectId, area, isNew: false })
+            setAreaSession({ phase: 'adjust', ...areasFor, area, isNew: false })
             setAreasFor(null)
           }}
-          onDelete={(areaId) => changeMask(areasLayer.effectId, (m) => removeArea(m, areaId))}
-          onSoftnessChange={(softness) => changeMask(areasLayer.effectId, (m) => ({ ...m, softness }))}
+          onDelete={(areaId) => changeMask(areasFor, (m) => removeArea(m, areaId))}
+          onSoftnessChange={(softness) => changeMask(areasFor, (m) => ({ ...m, softness }))}
         />
       )}
 

@@ -1,6 +1,7 @@
 import { areaNames, MAX_AREAS, MAX_SOFTNESS, SHAPE_NAMES, type AreaMask, type AreaShapeKind } from '../areas/geometry'
 import { ControlSection, Slider } from './ControlSection'
 import { Icon } from './Icon'
+import type { ModeHints } from './maskText'
 import { Modal } from './Modal'
 
 const SHAPES: readonly AreaShapeKind[] = ['box', 'ellipse', 'freeform']
@@ -15,6 +16,11 @@ interface Props {
   open: boolean
   /** Name of the layer's effect, for the title. */
   layerName: string
+  /** What these areas are, for the title, such as "Areas" or "Slice source". */
+  title: string
+  /** Shown while there are no areas. */
+  emptyNote: string
+  modeHints: ModeHints
   mask: AreaMask
   /** Drawing needs a photo on screen. */
   canDraw: boolean
@@ -30,7 +36,20 @@ interface Props {
  * Lists a layer's areas and starts drawing new ones. Drawing and editing
  * happen on the photo itself, so picking a shape or Edit closes this window.
  */
-export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onEdit, onDelete, onSoftnessChange }: Props) {
+export function AreasModal({
+  open,
+  layerName,
+  title,
+  emptyNote,
+  modeHints,
+  mask,
+  canDraw,
+  onClose,
+  onAdd,
+  onEdit,
+  onDelete,
+  onSoftnessChange,
+}: Props) {
   const names = areaNames(mask.areas)
   const full = mask.areas.length >= MAX_AREAS
   const drawNote = !canDraw ? 'Open a photo to draw areas.' : full ? `A layer can have up to ${MAX_AREAS} areas.` : null
@@ -38,7 +57,9 @@ export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onE
   return (
     <Modal open={open} onClose={onClose} labelledBy="areas-title" className="areas-menu">
       <header className="menu-header">
-        <h2 id="areas-title">Areas: {layerName}</h2>
+        <h2 id="areas-title">
+          {title}: {layerName}
+        </h2>
         <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </button>
@@ -84,7 +105,7 @@ export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onE
 
         <ControlSection icon="square-dashed" label="Areas" labelId="areas-list-label" aside={mask.areas.length}>
           {mask.areas.length === 0 ? (
-            <p className="empty-note">No areas yet, so the effect covers the whole photo.</p>
+            <p className="empty-note">{emptyNote}</p>
           ) : (
             <ul className="area-list" aria-labelledby="areas-list-label">
               {mask.areas.map((area) => {
@@ -94,7 +115,7 @@ export function AreasModal({ open, layerName, mask, canDraw, onClose, onAdd, onE
                   <li key={area.id} className="area-item">
                     <span
                       className="area-mode"
-                      title={include ? 'Include: the effect shows here' : 'Exclude: the effect is cut away here'}
+                      title={include ? `Include. ${modeHints.include}` : `Exclude. ${modeHints.exclude}`}
                     >
                       <Icon name={include ? 'plus' : 'minus'} />
                       <span className="visually-hidden">{include ? 'Include' : 'Exclude'}</span>
