@@ -22,8 +22,7 @@ export function SettingControl({ def, value, onChange, idPrefix }: Props) {
           htmlFor={id}
           aside={
             <output htmlFor={id}>
-              {String(value)}
-              {def.unit ?? ''}
+              {def.format ? def.format(Number(value)) : `${String(value)}${def.unit ?? ''}`}
             </output>
           }
         >

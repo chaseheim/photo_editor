@@ -1,8 +1,9 @@
 import { emptyAreaMask, sanitizeAreaMask, type AreaMask } from '../areas/geometry'
 import { isBlendMode, type BlendMode } from '../engine/blend'
-import { defaultSettings, sanitizeSettings } from '../effects/settings'
-import { getEffect } from '../effects/registry'
-import type { SettingsValues } from '../effects/types'
+import { adjustSettings, defaultSettings, sanitizeSettings, settingsKey } from '../effects/settings'
+import { sanitizeCells } from '../effects/cells'
+import { getCellEffect, getEffect } from '../effects/registry'
+import type { CellOverrides, PhotoSize, SettingsValues } from '../effects/types'
 
 /**
  * The user's choices for one effect layer. Plain data only, so the whole
@@ -24,6 +25,11 @@ export interface LayerState {
    * source mask (ignored by the rest). No areas means the whole photo.
    */
   readonly sourceMask: AreaMask
+  /**
+   * Grid cells the user changed by hand, for effects that use cells
+   * (GridFX). Empty for the rest.
+   */
+  readonly cells: CellOverrides
 }
 
 /** Which of a layer's two area masks: where it shows, or where its effect takes material from. */
@@ -37,7 +43,7 @@ export interface ProjectState {
 export function defaultLayer(effectId: string): LayerState {
   const effect = getEffect(effectId)
   if (!effect) throw new Error(`Unknown effect "${effectId}"`)
-  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect), mask: emptyAreaMask(), sourceMask: emptyAreaMask() }
+  return { effectId, enabled: true, opacity: 1, blendMode: 'normal', settings: defaultSettings(effect), mask: emptyAreaMask(), sourceMask: emptyAreaMask(), cells: {} }
 }
 
 /** A new project has no layers; the user adds effects one at a time. */
@@ -96,6 +102,7 @@ export function sanitizeProject(raw: unknown): ProjectState {
       settings: sanitizeSettings(effect, r.settings),
       mask: sanitizeAreaMask(r.mask),
       sourceMask: effect.sourceMask ? sanitizeAreaMask(r.sourceMask) : emptyAreaMask(),
+      cells: effect.usesCells ? sanitizeCells(r.cells, getCellEffect) : {},
     })
   }
   return { layers }
@@ -109,4 +116,37 @@ export function updateLayer(
   return {
     layers: project.layers.map((layer) => (layer.effectId === effectId ? { ...layer, ...change } : layer)),
   }
+}
+
+/**
+ * Change a layer's settings, letting its effect fix settings that depend on
+ * each other (such as GridFX's cell count following its cell shape).
+ */
+export function updateLayerSettings(
+  project: ProjectState,
+  effectId: string,
+  settings: SettingsValues,
+  photo: PhotoSize | null,
+): ProjectState {
+  const effect = getEffect(effectId)
+  const layer = project.layers.find((l) => l.effectId === effectId)
+  if (!effect || !layer) return project
+  return updateLayer(project, effectId, { settings: adjustSettings(effect, settings, layer.settings, photo) })
+}
+
+/**
+ * Fit every layer's linked settings to a photo, after it opens or a layer
+ * is added. Returns the same project when nothing changes.
+ */
+export function fitLayersToPhoto(project: ProjectState, photo: PhotoSize | null): ProjectState {
+  let changed = false
+  const layers = project.layers.map((layer) => {
+    const effect = getEffect(layer.effectId)
+    if (!effect?.adjustSettings) return layer
+    const settings = adjustSettings(effect, layer.settings, null, photo)
+    if (settingsKey(effect, settings) === settingsKey(effect, layer.settings)) return layer
+    changed = true
+    return { ...layer, settings }
+  })
+  return changed ? { layers } : project
 }

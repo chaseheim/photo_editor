@@ -38,6 +38,8 @@ export interface RangeSetting extends SettingBase {
    * hands effects a `scale` so they can shrink it for the downscaled preview.
    */
   readonly scalesWithImage?: boolean
+  /** Text shown for the value instead of the number and unit, such as a ratio "3:2". */
+  readonly format?: (value: number) => string
 }
 
 export interface ToggleSetting extends SettingBase {
@@ -80,11 +82,40 @@ export interface RenderContext {
    */
   readonly scale: number
   /**
+   * Size of the full-resolution photo. Effects whose layout depends on the
+   * photo's shape use it, so rounding in preview sizes can't change it.
+   * Absent outside the pipeline; use the input's size then.
+   */
+  readonly photo?: PhotoSize
+  /**
    * Where the effect may take material from, for effects that declare
    * `sourceMask`: one coverage value (0..1) per pixel of the input, row by
    * row. Absent when the layer has no source areas, meaning the whole photo.
    */
   readonly sourceMask?: Float32Array
+  /**
+   * The layer's per-cell choices, for effects that declare `usesCells`.
+   * Absent when the layer has none.
+   */
+  readonly cells?: CellOverrides
+}
+
+/**
+ * One grid cell the user changed by hand: the effect it shows (null for
+ * none) and that effect's settings.
+ */
+export interface CellOverride {
+  readonly effectId: string | null
+  readonly settings: SettingsValues
+}
+
+/** Cell choices keyed by "column,row", counted from 0 at the top left. */
+export type CellOverrides = Readonly<Record<string, CellOverride>>
+
+/** The photo, for effects whose settings depend on its shape. */
+export interface PhotoSize {
+  readonly width: number
+  readonly height: number
 }
 
 /**
@@ -124,6 +155,17 @@ export interface EffectDefinition {
   readonly settings: readonly SettingDef[]
   /** Set by effects that take material from part of the photo. See SourceMaskInfo. */
   readonly sourceMask?: SourceMaskInfo
+  /** Set by effects that let the user change single grid cells (GridFX). See CellOverride. */
+  readonly usesCells?: boolean
+  /** Keep this effect out of GridFX's cells. Effects that use cells are always kept out. */
+  readonly excludeFromGrid?: boolean
+  /**
+   * Fix settings that depend on each other after one changes, such as a cell
+   * count that has to follow a cell shape. Gets the new values, the values
+   * before the change (null when the layer is new or the photo changed) and
+   * the photo (null before one is open). Returns the values to keep.
+   */
+  adjustSettings?(next: SettingsValues, previous: SettingsValues | null, photo: PhotoSize | null): SettingsValues
   /**
    * Turn the original photo into a new layer the same size as the input.
    * Must not modify `input`. Transparent pixels in the output let the photo
