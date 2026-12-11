@@ -213,4 +213,43 @@ describe('Pipeline', () => {
       expect(pipeline.maskRenderCount).toBe(0)
     })
   })
+
+  describe('grid cells', () => {
+    const cells = { '0,0': { effectId: 'invert', settings: {} } }
+    function spyEffect(usesCells: boolean) {
+      const seen: unknown[] = []
+      const effect: EffectDefinition = {
+        ...invertEffect,
+        usesCells,
+        render(input, settings, ctx) {
+          seen.push([ctx.cells ?? null, ctx.photo])
+          return invertEffect.render(input, settings, ctx)
+        },
+      }
+      return { effect, seen }
+    }
+
+    it('hands hand-picked cells and the photo size to effects that use cells, and re-renders when they change', () => {
+      const { effect, seen } = spyEffect(true)
+      const pipeline = new Pipeline(photo(4, 2), photo(2, 1), { lookup: () => effect })
+      const layer = defaultLayer('invert')
+      pipeline.renderLayer(layer, 'preview')
+      pipeline.renderLayer({ ...layer, cells }, 'preview')
+      pipeline.renderLayer({ ...layer, cells: { '0,0': { effectId: 'invert', settings: {} } } }, 'preview')
+      expect(pipeline.renderCount).toBe(2)
+      expect(seen).toEqual([
+        [null, { width: 4, height: 2 }],
+        [cells, { width: 4, height: 2 }],
+      ])
+    })
+
+    it('ignores cells for effects that do not use them', () => {
+      const { effect, seen } = spyEffect(false)
+      const pipeline = new Pipeline(photo(4, 2), photo(2, 1), { lookup: () => effect })
+      pipeline.renderLayer(defaultLayer('invert'), 'preview')
+      pipeline.renderLayer({ ...defaultLayer('invert'), cells }, 'preview')
+      expect(pipeline.renderCount).toBe(1)
+      expect(seen).toEqual([[null, { width: 4, height: 2 }]])
+    })
+  })
 })

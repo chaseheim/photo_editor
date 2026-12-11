@@ -36,11 +36,13 @@ import { useSidebarLayout } from './layout/useSidebarLayout'
 import { useWindowWidth } from './layout/useWindowWidth'
 import {
   addLayer,
+  fitLayersToPhoto,
   hasLayer,
   initialProject,
   moveLayer,
   removeLayer,
   updateLayer,
+  updateLayerSettings,
   type LayerState,
   type MaskTarget,
   type ProjectState,
@@ -155,6 +157,8 @@ function App() {
       await engine.load(bitmap, preview, draft)
       fileRef.current = file
       setPhoto({ name: file.name, width, height, preview, wanted })
+      // Settings that depend on the photo's shape (GridFX's cell count) follow the new photo.
+      setProject((p) => fitLayersToPhoto(p, { width, height }))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That photo could not be opened.')
     } finally {
@@ -241,10 +245,16 @@ function App() {
     [project],
   )
 
-  const changeLayer = (effectId: string, change: LayerChange) => setProject((p) => updateLayer(p, effectId, change))
+  const photoSize = useMemo(() => (photo ? { width: photo.width, height: photo.height } : null), [photo])
+
+  const changeLayer = (effectId: string, { settings, ...change }: LayerChange) =>
+    setProject((p) => {
+      const next = settings ? updateLayerSettings(p, effectId, settings, photoSize) : p
+      return Object.keys(change).length > 0 ? updateLayer(next, effectId, change) : next
+    })
 
   const addEffect = (effectId: string) => {
-    setProject((p) => addLayer(p, effectId))
+    setProject((p) => fitLayersToPhoto(addLayer(p, effectId), photoSize))
     setOpenLayerId(effectId)
     setLayout((l) => ({ ...l, layersOpen: true }))
     setMenuOpen(false)

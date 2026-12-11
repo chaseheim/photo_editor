@@ -1,5 +1,5 @@
 import { isSettingIcon } from './icons'
-import type { EffectDefinition, SettingDef, SettingValue, SettingsValues } from './types'
+import type { EffectDefinition, PhotoSize, SettingDef, SettingValue, SettingsValues } from './types'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
@@ -42,6 +42,20 @@ export function sanitizeSettings(effect: EffectDefinition, raw: unknown): Settin
   const values: Record<string, SettingValue> = {}
   for (const def of effect.settings) values[def.key] = sanitizeValue(def, source[def.key])
   return values
+}
+
+/**
+ * Settings after a change, with the effect's linked settings fixed (see
+ * EffectDefinition.adjustSettings) and every value made valid.
+ */
+export function adjustSettings(
+  effect: EffectDefinition,
+  next: SettingsValues,
+  previous: SettingsValues | null,
+  photo: PhotoSize | null,
+): SettingsValues {
+  const clean = sanitizeSettings(effect, next)
+  return effect.adjustSettings ? sanitizeSettings(effect, effect.adjustSettings(clean, previous, photo)) : clean
 }
 
 /**

@@ -3,7 +3,8 @@ import { renderAreaMask } from '../areas/mask'
 import { settingsKey } from '../effects/settings'
 import { checkStop } from '../effects/ops/stop'
 import { requireEffect } from '../effects/registry'
-import type { EffectDefinition } from '../effects/types'
+import { cellsKey, hasCells } from '../effects/cells'
+import type { EffectDefinition, RenderContext } from '../effects/types'
 import type { LayerState } from '../state/project'
 import { composite, maskLayer, type BlendStep } from './blend'
 import { LruCache } from './cache'
@@ -91,7 +92,9 @@ export class Pipeline {
   private cacheKey(effect: EffectDefinition, layer: LayerState, quality: Quality): string {
     const key = `${this.sourceKey[quality]}|${effect.id}|${settingsKey(effect, layer.settings)}`
     // Unlike the layer's areas, its source areas change what the effect draws.
-    return effect.sourceMask && hasAreas(layer.sourceMask) ? `${key}|src:${areaMaskKey(layer.sourceMask)}` : key
+    const withSource = effect.sourceMask && hasAreas(layer.sourceMask) ? `${key}|src:${areaMaskKey(layer.sourceMask)}` : key
+    // Hand-picked grid cells change what the effect draws too.
+    return effect.usesCells && hasCells(layer.cells) ? `${withSource}|cells:${cellsKey(layer.cells)}` : withSource
   }
 
   /** One effect's layer on its own, from the cache when possible. */
@@ -104,7 +107,14 @@ export class Pipeline {
     const input = this.sources[quality]
     const scale = input.width / this.sources.full.width
     const sourceMask = effect.sourceMask ? this.renderMask(layer.sourceMask, quality) : null
-    const output = effect.render(input, layer.settings, sourceMask ? { scale, sourceMask } : { scale })
+    const { width, height } = this.sources.full
+    const ctx: RenderContext = {
+      scale,
+      photo: { width, height },
+      ...(sourceMask ? { sourceMask } : {}),
+      ...(effect.usesCells && hasCells(layer.cells) ? { cells: layer.cells } : {}),
+    }
+    const output = effect.render(input, layer.settings, ctx)
     if (output.width !== input.width || output.height !== input.height) {
       throw new Error(`Effect "${effect.id}" returned a layer of the wrong size`)
     }
