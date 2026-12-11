@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_CELLS,
+  cellAt,
+  cellBounds,
   cellCount,
   cellRect,
   formatAspectSetting,
@@ -79,5 +81,29 @@ describe('cell shape setting', () => {
     expect(formatAspectSetting(2)).toBe('4:1')
     expect(formatAspectSetting(0.7)).toBe('1.62:1')
     expect(formatAspectSetting(-0.7)).toBe('1:1.62')
+  })
+})
+
+describe('finding cells on the photo', () => {
+  // 4 columns of squares on a 400 x 250 photo: 3 rows, the top and bottom cut by 25 px.
+  const layout = layoutFor(4, 400, 250, 1)
+
+  it('finds the cell under a point', () => {
+    expect(cellAt(layout, 0, 0)).toEqual({ col: 0, row: 0 })
+    expect(cellAt(layout, 0.99, 0.5)).toEqual({ col: 3, row: 1 })
+    expect(cellAt(layout, 1, 1)).toEqual({ col: 3, row: 2 })
+    expect(cellAt(layout, 0.5, 0.29)).toEqual({ col: 2, row: 0 })
+    expect(cellAt(layout, 0.5, 0.31)).toEqual({ col: 2, row: 1 })
+    expect(cellAt(layout, -0.1, 0.5)).toBeNull()
+  })
+
+  it('gives cell bounds clipped to the photo', () => {
+    const top = cellBounds(layout, 1, 0)
+    expect(top.x).toBeCloseTo(0.25)
+    expect(top.y).toBe(0)
+    expect(top.height * 250).toBeCloseTo(75)
+    const middle = cellBounds(layout, 0, 1)
+    expect(middle.y * 250).toBeCloseTo(75)
+    expect(middle.height * 250).toBeCloseTo(100)
   })
 })

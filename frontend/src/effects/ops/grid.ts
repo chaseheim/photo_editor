@@ -146,3 +146,25 @@ export function formatAspectSetting(log2: number): string {
   const ratio = aspectFromSetting(log2)
   return ratio >= 1 ? `${ratio.toFixed(2)}:1` : `1:${(1 / ratio).toFixed(2)}`
 }
+
+/** A cell's bounds as fractions of the photo (0..1), clipped to the photo. */
+export interface CellBounds {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+export function cellBounds(layout: GridLayout, col: number, row: number): CellBounds {
+  const y0 = Math.max(0, layout.top + row * layout.cellHeight)
+  const y1 = Math.min(1, layout.top + (row + 1) * layout.cellHeight)
+  return { x: col / layout.cols, y: y0, width: 1 / layout.cols, height: Math.max(0, y1 - y0) }
+}
+
+/** The cell under a point given as fractions of the photo, or null outside it. */
+export function cellAt(layout: GridLayout, x: number, y: number): { col: number; row: number } | null {
+  if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return null
+  const col = Math.min(layout.cols - 1, Math.floor(x * layout.cols))
+  const row = Math.min(layout.rows - 1, Math.max(0, Math.floor((y - layout.top) / layout.cellHeight)))
+  return { col, row }
+}

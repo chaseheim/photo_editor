@@ -1,5 +1,6 @@
 import { requireEffect } from '../effects/registry'
 import type { LayerState, MaskTarget } from '../state/project'
+import type { SelectedCell } from './CellControls'
 import { Icon } from './Icon'
 import { LayerControls, type LayerChange } from './LayerControls'
 
@@ -14,10 +15,13 @@ interface Props {
   onOpenAreas: (effectId: string, target: MaskTarget) => void
   onExportLayer: (effectId: string) => void
   exportDisabled: boolean
+  /** The GridFX cell selected on the photo. */
+  selectedCell: SelectedCell | null
+  onSelectCell: (cell: SelectedCell | null) => void
 }
 
 /** The added layers. Each row expands to show that layer's controls. */
-export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRemove, onOpenAreas, onExportLayer, exportDisabled }: Props) {
+export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRemove, onOpenAreas, onExportLayer, exportDisabled, selectedCell, onSelectCell }: Props) {
   if (layers.length === 0) {
     return <p className="empty-note">No effects yet. Use Add effect to put one on your photo.</p>
   }
@@ -124,6 +128,8 @@ export function LayerList({ layers, openId, onToggleOpen, onChange, onMove, onRe
                   onChange={(change) => onChange(layer.effectId, change)}
                   onExportLayer={() => onExportLayer(layer.effectId)}
                   exportDisabled={exportDisabled}
+                  selectedCell={selectedCell}
+                  onSelectCell={onSelectCell}
                 />
               </div>
             )}
