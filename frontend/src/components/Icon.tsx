@@ -5,6 +5,7 @@ import {
   Circle,
   LassoSelect,
   Minus,
+  MousePointerClick,
   Pencil,
   Pipette,
   Square,
@@ -55,6 +56,7 @@ const ICONS = {
   edit: Pencil,
   trash: Trash2,
   check: Check,
+  pointer: MousePointerClick,
 } as const satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

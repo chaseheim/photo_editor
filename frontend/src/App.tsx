@@ -3,7 +3,9 @@ import { addArea, removeArea, replaceArea, type AreaMask } from './areas/geometr
 import { AddEffectMenu } from './components/AddEffectMenu'
 import { AreaEditor, type AreaSession } from './components/AreaEditor'
 import { AreasModal } from './components/AreasModal'
+import type { SelectedCell } from './components/CellControls'
 import { ColumnResizer } from './components/ColumnResizer'
+import { GridOverlay } from './components/GridOverlay'
 import { Icon } from './components/Icon'
 import type { LayerChange } from './components/LayerControls'
 import { LayerList } from './components/LayerList'
@@ -13,7 +15,8 @@ import { PreviewCanvas } from './components/PreviewCanvas'
 import { PreviewSizeDialog } from './components/PreviewSizeDialog'
 import { Sidebar } from './components/Sidebar'
 import { UserSettingsMenu } from './components/UserSettingsMenu'
-import { EFFECTS, requireEffect } from './effects/registry'
+import { gridLayout } from './effects/gridFx'
+import { EFFECTS, getEffect, requireEffect } from './effects/registry'
 import { EngineClient } from './engine/client'
 import type { PixelBuffer } from './engine/pixels'
 import type { RenderTarget } from './engine/protocol'
@@ -105,6 +108,8 @@ function App() {
   const [areasFor, setAreasFor] = useState<MaskRef | null>(null)
   /** Drawing or adjusting an area on the photo. */
   const [areaSession, setAreaSession] = useState<AreaSession | null>(null)
+  /** The GridFX cell selected on the photo. Only shown while that layer is open. */
+  const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null)
   /** The open photo's file, kept so it can be reopened at another preview size. */
   const fileRef = useRef<File | null>(null)
   const windowPx = useWindowWidth()
@@ -288,6 +293,11 @@ function App() {
 
   const areasLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areasFor?.effectId)
   const sessionLayer: LayerState | undefined = project.layers.find((l) => l.effectId === areaSession?.effectId)
+  // The open layer's grid, when its effect lets the user pick cells (GridFX).
+  const gridLayer = project.layers.find((l) => l.effectId === openLayerId && getEffect(l.effectId)?.usesCells)
+  const grid = gridLayer && photoSize ? gridLayout(gridLayer.settings, photoSize) : null
+  // A selection the grid no longer has (after fewer cells) is dropped.
+  const activeCell = grid && selectedCell && selectedCell.col < grid.cols && selectedCell.row < grid.rows ? selectedCell : null
 
   const anyVisible = project.layers.some((l) => l.enabled)
   const base = photo ? baseName(photo.name) : 'photo'
@@ -339,7 +349,10 @@ function App() {
             <LayerList
               layers={project.layers}
               openId={openLayerId}
-              onToggleOpen={(id) => setOpenLayerId((current) => (current === id ? null : id))}
+              onToggleOpen={(id) => {
+                setOpenLayerId((current) => (current === id ? null : id))
+                setSelectedCell(null)
+              }}
               onChange={changeLayer}
               onMove={(id, direction) => setProject((p) => moveLayer(p, id, direction))}
               onRemove={removeEffect}
@@ -349,6 +362,8 @@ function App() {
               }}
               onExportLayer={(id) => exportPng({ kind: 'layer', effectId: id }, `${base}-${id}.png`)}
               exportDisabled={exportDisabled}
+              selectedCell={activeCell}
+              onSelectCell={setSelectedCell}
             />
           }
         />
@@ -379,6 +394,15 @@ function App() {
             <PreviewCanvas pixels={preview} />
           ) : (
             <p className="empty">Choose a photo to start.</p>
+          )}
+          {photo && preview && !areaSession && gridLayer && grid && (
+            <GridOverlay
+              layout={grid}
+              aspect={photo.width / photo.height}
+              cells={gridLayer.cells}
+              selected={activeCell}
+              onSelect={setSelectedCell}
+            />
           )}
           {photo && preview && areaSession && sessionLayer && (
             <AreaEditor

@@ -44,3 +44,33 @@ export function cellsKey(cells: CellOverrides): string {
   const sorted = (settings: CellOverride['settings']) => Object.keys(settings).sort().map((k) => [k, settings[k]])
   return JSON.stringify(Object.keys(cells).sort().map((k) => [k, cells[k].effectId, sorted(cells[k].settings)]))
 }
+
+/**
+ * Cell choices after the user picks what one cell shows: `random` hands the
+ * cell back to the random picks, null shows nothing, an effect id shows that
+ * effect. Picking the effect the cell already shows keeps its settings.
+ */
+export function chooseCellEffect(
+  cells: CellOverrides,
+  key: string,
+  pick: string | null | 'random',
+  current: { effectId: string; settings: CellOverride['settings'] } | null,
+  defaultsFor: (effectId: string) => CellOverride['settings'],
+): CellOverrides {
+  const next = { ...cells }
+  if (pick === 'random') {
+    delete next[key]
+    return next
+  }
+  if (pick === null) {
+    next[key] = { effectId: null, settings: {} }
+    return next
+  }
+  next[key] = { effectId: pick, settings: current?.effectId === pick ? current.settings : defaultsFor(pick) }
+  return next
+}
+
+/** Cell choices after one setting of a cell's effect changes. A random cell becomes hand-picked, keeping its effect. */
+export function changeCellSettings(cells: CellOverrides, key: string, effectId: string, settings: CellOverride['settings']): CellOverrides {
+  return { ...cells, [key]: { effectId, settings } }
+}

@@ -1244,3 +1244,97 @@ button.primary,
 .area-toolbar .radio-group {
   grid-template-columns: repeat(2, auto);
 }
+
+/* GridFX: the grid over the preview while its layer is open. Never exported. */
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid-canvas {
+  position: absolute;
+  overflow: visible;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.grid-line-back line,
+.grid-line-front line {
+  vector-effect: non-scaling-stroke;
+}
+
+.grid-line-back line {
+  stroke: rgb(0 0 0 / 0.45);
+  stroke-width: 2;
+}
+
+.grid-line-front line {
+  stroke: rgb(255 255 255 / 0.6);
+  stroke-width: 1;
+}
+
+/* Everything but the selected cell is dimmed. */
+.grid-dim {
+  fill: rgb(0 0 0 / 0.45);
+}
+
+.grid-mark {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 0.75);
+  stroke-width: 1.5;
+}
+
+/* A thick light outline over a dark one, so the selected cell shows on any photo. */
+.grid-selected-back,
+.grid-selected-front {
+  fill: none;
+}
+
+.grid-selected-back {
+  stroke: rgb(0 0 0 / 0.85);
+  stroke-width: 7;
+}
+
+.grid-selected-front {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.cell-note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.cell-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+}
+
+.cell-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cell-controls-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cell-status {
+  margin: 0;
+  color: var(--muted);
+}

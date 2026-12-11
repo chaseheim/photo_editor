@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellKey, cellsKey, hasCells, parseCellKey, sanitizeCells } from './cells'
+import { cellKey, cellsKey, changeCellSettings, chooseCellEffect, hasCells, parseCellKey, sanitizeCells } from './cells'
 import { invertEffect } from './invert'
 import { getCellEffect } from './registry'
 import { defaultSettings } from './settings'
@@ -35,5 +35,28 @@ describe('cell choices', () => {
     expect(cellsKey(a)).toBe(cellsKey(b))
     expect(hasCells({})).toBe(false)
     expect(hasCells(a)).toBe(true)
+  })
+})
+
+describe('changing one cell', () => {
+  const defaults = (id: string) => ({ defaultOf: id })
+  const random = { effectId: 'blur', settings: { radius: 7 } }
+
+  it('keeps the settings of the effect the cell already shows when picking it', () => {
+    expect(chooseCellEffect({}, '1,2', 'blur', random, defaults)).toEqual({ '1,2': { effectId: 'blur', settings: { radius: 7 } } })
+  })
+
+  it('starts another effect from its defaults', () => {
+    expect(chooseCellEffect({}, '1,2', 'invert', random, defaults)).toEqual({ '1,2': { effectId: 'invert', settings: { defaultOf: 'invert' } } })
+  })
+
+  it('sets None, and hands a cell back to the random picks', () => {
+    const none = chooseCellEffect({ '0,0': random }, '1,2', null, random, defaults)
+    expect(none).toEqual({ '0,0': random, '1,2': { effectId: null, settings: {} } })
+    expect(chooseCellEffect(none, '1,2', 'random', null, defaults)).toEqual({ '0,0': random })
+  })
+
+  it('turns a random cell into a hand-picked one when its settings change', () => {
+    expect(changeCellSettings({}, '3,0', 'blur', { radius: 9 })).toEqual({ '3,0': { effectId: 'blur', settings: { radius: 9 } } })
   })
 })

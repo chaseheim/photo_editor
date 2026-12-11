@@ -2,6 +2,7 @@ import { BLEND_MODE_LABELS, BLEND_MODES, type BlendMode } from '../engine/blend'
 import { defaultSettings, isSettingVisible, sanitizeValue } from '../effects/settings'
 import type { EffectDefinition } from '../effects/types'
 import type { LayerState } from '../state/project'
+import { CellControls, type SelectedCell } from './CellControls'
 import { ControlSection, Slider } from './ControlSection'
 import { RadioGroup } from './RadioGroup'
 import { SettingControl } from './SettingControl'
@@ -16,10 +17,13 @@ interface Props {
   onChange: (change: LayerChange) => void
   onExportLayer: () => void
   exportDisabled: boolean
+  /** The grid cell selected on the photo, for effects that use cells. */
+  selectedCell: SelectedCell | null
+  onSelectCell: (cell: SelectedCell | null) => void
 }
 
 /** Blend controls and auto-built settings for one layer. No per-effect UI code. */
-export function LayerControls({ effect, layer, onChange, onExportLayer, exportDisabled }: Props) {
+export function LayerControls({ effect, layer, onChange, onExportLayer, exportDisabled, selectedCell, onSelectCell }: Props) {
   const idPrefix = `layer-${effect.id}`
   const opacityPct = Math.round(layer.opacity * 100)
   return (
@@ -56,6 +60,16 @@ export function LayerControls({ effect, layer, onChange, onExportLayer, exportDi
             onChange={(value) => onChange({ settings: { ...layer.settings, [def.key]: sanitizeValue(def, value) } })}
           />
         ))}
+
+      {effect.usesCells && (
+        <CellControls
+          settings={layer.settings}
+          cells={layer.cells}
+          cell={selectedCell}
+          onChange={(cells) => onChange({ cells })}
+          onDeselect={() => onSelectCell(null)}
+        />
+      )}
 
       <div className="layer-actions">
         <button type="button" onClick={() => onChange({ settings: defaultSettings(effect) })}>
